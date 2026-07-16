@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import '../models/servico.dart';
+import '../models/staff.dart';
+import '../services/api_service.dart';
+import 'slots_screen.dart';
+
+class StaffScreen extends StatefulWidget {
+  final Servico servico;
+  const StaffScreen({super.key, required this.servico});
+
+  @override
+  State<StaffScreen> createState() => _StaffScreenState();
+}
+
+class _StaffScreenState extends State<StaffScreen> {
+  final ApiService _api = ApiService();
+  late Future<List<Staff>> _staffFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _staffFuture = _api.listarStaffDoServico(widget.servico.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.servico.nome)),
+      body: FutureBuilder<List<Staff>>(
+        future: _staffFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(child: Text(snapshot.error.toString()));
+          }
+
+          final staff = snapshot.data ?? [];
+          if (staff.isEmpty) {
+            return const Center(child: Text('Sem profissionais disponíveis para este serviço.'));
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: staff.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final pessoa = staff[index];
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(child: Text(pessoa.nome[0].toUpperCase())),
+                  title: Text(pessoa.nome),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SlotsScreen(servico: widget.servico, staff: pessoa),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
