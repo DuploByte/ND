@@ -83,48 +83,74 @@ class _SlotsScreenState extends State<SlotsScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(snapshot.error.toString(), textAlign: TextAlign.center),
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _carregarSlots();
+                      await _slotsFuture;
+                    },
+                    child: ListView(
+                      children: [
+                        const SizedBox(height: 120),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(snapshot.error.toString(), textAlign: TextAlign.center),
+                        ),
+                      ],
                     ),
                   );
                 }
 
                 final slots = snapshot.data ?? [];
                 if (slots.isEmpty) {
-                  return const Center(child: Text('Sem horários livres neste dia.'));
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _carregarSlots();
+                      await _slotsFuture;
+                    },
+                    child: ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(child: Text('Sem horários livres neste dia.')),
+                      ],
+                    ),
+                  );
                 }
 
-                return GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 2.4,
-                  ),
-                  itemCount: slots.length,
-                  itemBuilder: (context, index) {
-                    final horaCompleta = slots[index]; // "HH:MM:SS"
-                    final horaExibida = horaCompleta.substring(0, 5);
-                    return OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ConfirmacaoScreen(
-                              servico: widget.servico,
-                              staff: widget.staff,
-                              dia: _diaSelecionado,
-                              horaInicio: horaCompleta,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(horaExibida),
-                    );
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _carregarSlots();
+                    await _slotsFuture;
                   },
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 2.4,
+                    ),
+                    itemCount: slots.length,
+                    itemBuilder: (context, index) {
+                      final horaCompleta = slots[index]; // "HH:MM:SS"
+                      final horaExibida = horaCompleta.substring(0, 5);
+                      return OutlinedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ConfirmacaoScreen(
+                                servico: widget.servico,
+                                staff: widget.staff,
+                                dia: _diaSelecionado,
+                                horaInicio: horaCompleta,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(horaExibida),
+                      );
+                    },
+                  ),
                 );
               },
             ),

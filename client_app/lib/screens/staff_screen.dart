@@ -23,6 +23,13 @@ class _StaffScreenState extends State<StaffScreen> {
     _staffFuture = _api.listarStaffDoServico(widget.servico.id);
   }
 
+  Future<void> _recarregarAsync() async {
+    setState(() {
+      _staffFuture = _api.listarStaffDoServico(widget.servico.id);
+    });
+    await _staffFuture;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -40,31 +47,42 @@ class _StaffScreenState extends State<StaffScreen> {
 
           final staff = snapshot.data ?? [];
           if (staff.isEmpty) {
-            return const Center(child: Text('Sem profissionais disponíveis para este serviço.'));
+            return RefreshIndicator(
+              onRefresh: _recarregarAsync,
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(child: Text('Sem profissionais disponíveis para este serviço.')),
+                ],
+              ),
+            );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: staff.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final pessoa = staff[index];
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(child: Text(pessoa.nome[0].toUpperCase())),
-                  title: Text(pessoa.nome),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SlotsScreen(servico: widget.servico, staff: pessoa),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+          return RefreshIndicator(
+            onRefresh: _recarregarAsync,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: staff.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final pessoa = staff[index];
+                return Card(
+                  child: ListTile(
+                    leading: CircleAvatar(child: Text(pessoa.nome[0].toUpperCase())),
+                    title: Text(pessoa.nome),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SlotsScreen(servico: widget.servico, staff: pessoa),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           );
         },
       ),

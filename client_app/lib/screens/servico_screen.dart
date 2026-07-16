@@ -27,6 +27,13 @@ class _ServicoScreenState extends State<ServicoScreen> {
     });
   }
 
+  Future<void> _recarregarAsync() async {
+    setState(() {
+      _servicosFuture = _api.listarServicos();
+    });
+    await _servicosFuture;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -47,33 +54,44 @@ class _ServicoScreenState extends State<ServicoScreen> {
 
           final servicos = snapshot.data ?? [];
           if (servicos.isEmpty) {
-            return const Center(child: Text('Ainda não há serviços disponíveis.'));
+            return RefreshIndicator(
+              onRefresh: _recarregarAsync,
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(child: Text('Ainda não há serviços disponíveis.')),
+                ],
+              ),
+            );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: servicos.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final servico = servicos[index];
-              return Card(
-                child: ListTile(
-                  title: Text(servico.nome, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(
-                    servico.preco != null
-                        ? '${servico.duracaoMinutos} min · ${servico.preco!.toStringAsFixed(2)} €'
-                        : '${servico.duracaoMinutos} min',
+          return RefreshIndicator(
+            onRefresh: _recarregarAsync,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: servicos.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final servico = servicos[index];
+                return Card(
+                  child: ListTile(
+                    title: Text(servico.nome, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      servico.preco != null
+                          ? '${servico.duracaoMinutos} min · ${servico.preco!.toStringAsFixed(2)} €'
+                          : '${servico.duracaoMinutos} min',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => StaffScreen(servico: servico)),
+                      );
+                    },
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => StaffScreen(servico: servico)),
-                    );
-                  },
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),

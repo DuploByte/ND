@@ -5,7 +5,7 @@ A UI (main.py, etc.) nunca fala diretamente com "requests"; chama estas funçõe
 
 import requests
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = "https://nd-bym6.onrender.com"
 
 
 class APIError(Exception):
@@ -15,9 +15,11 @@ class APIError(Exception):
 
 def _get(path: str, params: dict | None = None):
     try:
-        r = requests.get(f"{BASE_URL}{path}", params=params, timeout=10)
+        r = requests.get(f"{BASE_URL}{path}", params=params, timeout=60)
         r.raise_for_status()
         return r.json()
+    except requests.exceptions.Timeout:
+        raise APIError("O servidor está a demorar a responder (pode estar a 'acordar'). Tenta novamente.")
     except requests.exceptions.ConnectionError:
         raise APIError("Não foi possível ligar à API. Confirma que o backend está a correr.")
     except requests.exceptions.HTTPError:
@@ -26,9 +28,11 @@ def _get(path: str, params: dict | None = None):
 
 def _post(path: str, dados: dict):
     try:
-        r = requests.post(f"{BASE_URL}{path}", json=dados, timeout=10)
+        r = requests.post(f"{BASE_URL}{path}", json=dados, timeout=60)
         r.raise_for_status()
         return r.json()
+    except requests.exceptions.Timeout:
+        raise APIError("O servidor está a demorar a responder (pode estar a 'acordar'). Tenta novamente.")
     except requests.exceptions.ConnectionError:
         raise APIError("Não foi possível ligar à API. Confirma que o backend está a correr.")
     except requests.exceptions.HTTPError:
@@ -37,9 +41,11 @@ def _post(path: str, dados: dict):
 
 def _put(path: str, dados: dict):
     try:
-        r = requests.put(f"{BASE_URL}{path}", json=dados, timeout=10)
+        r = requests.put(f"{BASE_URL}{path}", json=dados, timeout=60)
         r.raise_for_status()
         return r.json()
+    except requests.exceptions.Timeout:
+        raise APIError("O servidor está a demorar a responder (pode estar a 'acordar'). Tenta novamente.")
     except requests.exceptions.ConnectionError:
         raise APIError("Não foi possível ligar à API. Confirma que o backend está a correr.")
     except requests.exceptions.HTTPError:
@@ -48,9 +54,11 @@ def _put(path: str, dados: dict):
 
 def _delete(path: str, params: dict | None = None):
     try:
-        r = requests.delete(f"{BASE_URL}{path}", params=params, timeout=10)
+        r = requests.delete(f"{BASE_URL}{path}", params=params, timeout=60)
         r.raise_for_status()
         return r.json()
+    except requests.exceptions.Timeout:
+        raise APIError("O servidor está a demorar a responder (pode estar a 'acordar'). Tenta novamente.")
     except requests.exceptions.ConnectionError:
         raise APIError("Não foi possível ligar à API. Confirma que o backend está a correr.")
     except requests.exceptions.HTTPError:

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
@@ -12,12 +13,12 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  /// IMPORTANTE — ajusta consoante onde estás a testar:
-  /// - Windows/macOS/Linux desktop, ou Chrome:  http://localhost:8000
-  /// - Emulador Android:                        http://10.0.2.2:8000  (mapeia para o localhost do PC)
-  /// - Telemóvel físico na mesma rede Wi-Fi:     http://<IP_DO_TEU_PC>:8000  (ex: http://192.168.1.50:8000)
-  /// - Quando o backend estiver online, troca por esse domínio (ex: https://api.naturederme.pt)
-  static const String baseUrl = 'http://localhost:8000';
+  /// URL da API. Agora que o backend está online no Render, este é o
+  /// endereço fixo — já não precisas de trocar consoante emulador/telemóvel/PC.
+  /// Se um dia quiseres voltar a testar contra o backend local, troca
+  /// temporariamente para 'http://localhost:8000' (desktop) ou
+  /// 'http://10.0.2.2:8000' (emulador Android).
+  static const String baseUrl = 'https://nd-bym6.onrender.com';
 
   Future<List<Servico>> listarServicos() async {
     final resposta = await _get('/booking/servicos');
@@ -71,12 +72,19 @@ class ApiService {
 
   // ---------- Helpers HTTP ----------
 
+  // O Render free "adormece" ao fim de 15 min sem pedidos, e demora até
+  // ~50s a acordar no pedido seguinte. Damos folga suficiente para isso
+  // não parecer um erro de ligação.
+  static const Duration _timeout = Duration(seconds: 60);
+
   Future<dynamic> _get(String caminho) async {
     try {
-      final resposta = await http
-          .get(Uri.parse('$baseUrl$caminho'))
-          .timeout(const Duration(seconds: 10));
+      final resposta =
+          await http.get(Uri.parse('$baseUrl$caminho')).timeout(_timeout);
       return _tratarResposta(resposta);
+    } on TimeoutException {
+      throw ApiException(
+          'O servidor está a demorar a responder (pode estar a "acordar" — tenta novamente daqui a uns segundos).');
     } on Exception catch (_) {
       throw ApiException(
           'Não foi possível ligar ao servidor. Confirma a tua ligação à internet.');
@@ -91,8 +99,11 @@ class ApiService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(corpo),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(_timeout);
       return _tratarResposta(resposta);
+    } on TimeoutException {
+      throw ApiException(
+          'O servidor está a demorar a responder (pode estar a "acordar" — tenta novamente daqui a uns segundos).');
     } on Exception catch (_) {
       throw ApiException(
           'Não foi possível ligar ao servidor. Confirma a tua ligação à internet.');

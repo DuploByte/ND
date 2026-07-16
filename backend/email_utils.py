@@ -1,57 +1,62 @@
 """
 Envio de emails — confirmação de marcação e lembretes.
 
-As credenciais SMTP NUNCA vão no código. Ficam num ficheiro .env
-(que está no .gitignore, não é versionado) com este formato:
+Usamos a API HTTP do Brevo em vez de SMTP porque o Render (plano free)
+bloqueia saída para as portas SMTP (25, 465, 587). A API do Brevo usa HTTPS
+normal (porta 443), que não é bloqueada.
 
-    SMTP_HOST=smtp.office365.com
-    SMTP_PORT=587
-    SMTP_USER=agenda@naturederme.pt
-    SMTP_PASSWORD=a_tua_password_ou_app_password
-    EMAIL_FROM=Nature Derme <agenda@naturederme.pt>
+Variáveis de ambiente necessárias (define-as no Render, em Environment):
 
-Já deves estar à vontade com isto do SPF/DKIM/DMARC que fazes no trabalho —
-aqui é só o lado de "enviar", o domínio é que precisa de ter esses registos
-certos para os emails não caírem em spam.
+    BREVO_API_KEY=xkeysib-...
+    EMAIL_FROM_NOME=Nature Derme
+    EMAIL_FROM_EMAIL=o-teu-email-verificado@gmail.com
+
+O EMAIL_FROM_EMAIL tem de ser o mesmo email que verificaste como
+"Remetente" no Brevo.
 """
 
 import os
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 
+import requests
 from dotenv import load_dotenv
 
 load_dotenv()
 
-SMTP_HOST = os.getenv("SMTP_HOST")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
-EMAIL_FROM = os.getenv("EMAIL_FROM", SMTP_USER)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+EMAIL_FROM_NOME = os.getenv("EMAIL_FROM_NOME", "Nature Derme")
+EMAIL_FROM_EMAIL = os.getenv("EMAIL_FROM_EMAIL")
+
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 def enviar_email(destinatario: str, assunto: str, corpo_html: str) -> bool:
     """
-    Envia um email. Devolve True se enviou, False se falhou
-    (nunca levanta exceção — um email falhado não deve derrubar a API).
+    Envia um email através da API do Brevo. Devolve True se enviou, False
+    se falhou (nunca levanta exceção — um email falhado não deve derrubar
+    o resto do pedido à API).
     """
-    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        print("[email_utils] SMTP não configurado (falta .env) — email não enviado.")
+    if not BREVO_API_KEY or not EMAIL_FROM_EMAIL:
+        print("[email_utils] Brevo não configurado (falta BREVO_API_KEY ou EMAIL_FROM_EMAIL) — email não enviado.")
         return False
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = assunto
-    msg["From"] = EMAIL_FROM
-    msg["To"] = destinatario
-    msg.attach(MIMEText(corpo_html, "html"))
+    payload = {
+        "sender": {"name": EMAIL_FROM_NOME, "email": EMAIL_FROM_EMAIL},
+        "to": [{"email": destinatario}],
+        "subject": assunto,
+        "htmlContent": corpo_html,
+    }
+    headers = {
+        "accept": "application/json",
+        "api-key": BREVO_API_KEY,
+        "content-type": "application/json",
+    }
 
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as servidor:
-            servidor.starttls()
-            servidor.login(SMTP_USER, SMTP_PASSWORD)
-            servidor.sendmail(EMAIL_FROM, destinatario, msg.as_string())
-        return True
+        resposta = requests.post(BREVO_URL, json=payload, headers=headers, timeout=15)
+        if resposta.status_code in (200, 201):
+            return True
+        print(f"[email_utils] Brevo devolveu erro {resposta.status_code}: {resposta.text}")
+        return False
     except Exception as erro:
         print(f"[email_utils] Falha ao enviar email para {destinatario}: {erro}")
         return False
