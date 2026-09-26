@@ -1,26 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../estado/agenda_estado.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
-import '../services/api_service.dart';
 import 'confirmacao_screen.dart';
 
 class SlotsScreen extends StatefulWidget {
+  const SlotsScreen({super.key, required this.servico, required this.staff});
+
   final Servico servico;
   final Staff staff;
-  const SlotsScreen({super.key, required this.servico, required this.staff});
 
   @override
   State<SlotsScreen> createState() => _SlotsScreenState();
 }
 
 class _SlotsScreenState extends State<SlotsScreen> {
-  final ApiService _api = ApiService();
   late DateTime _diaSelecionado;
   Future<List<String>>? _slotsFuture;
-
-  // Próximos 21 dias para escolher (dá para cobrir umas 3 semanas de agenda)
   late final List<DateTime> _proximosDias;
 
   @override
@@ -37,7 +35,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
 
   void _carregarSlots() {
     setState(() {
-      _slotsFuture = _api.obterSlots(
+      _slotsFuture = AgendaEstado.instancia.repositorio.obterSlots(
         staffId: widget.staff.id,
         servicoId: widget.servico.id,
         dia: _diaSelecionado,
@@ -57,7 +55,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
       body: Column(
         children: [
           SizedBox(
-            height: 80,
+            height: 88,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -65,10 +63,9 @@ class _SlotsScreenState extends State<SlotsScreen> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final dia = _proximosDias[index];
-                final selecionado = _mesmoDia(dia, _diaSelecionado);
                 return _CartaoDia(
                   dia: dia,
-                  selecionado: selecionado,
+                  selecionado: _mesmoDia(dia, _diaSelecionado),
                   onTap: () => _selecionarDia(dia),
                 );
               },
@@ -83,71 +80,54 @@ class _SlotsScreenState extends State<SlotsScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return RefreshIndicator(
-                    onRefresh: () async {
-                      _carregarSlots();
-                      await _slotsFuture;
-                    },
-                    child: ListView(
-                      children: [
-                        const SizedBox(height: 120),
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(snapshot.error.toString(), textAlign: TextAlign.center),
-                        ),
-                      ],
-                    ),
+                  return _ListaMensagem(
+                    mensagem: snapshot.error.toString(),
+                    aoAtualizar: _carregarSlots,
                   );
                 }
 
                 final slots = snapshot.data ?? [];
                 if (slots.isEmpty) {
-                  return RefreshIndicator(
-                    onRefresh: () async {
-                      _carregarSlots();
-                      await _slotsFuture;
-                    },
-                    child: ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('Sem horários livres neste dia.')),
-                      ],
-                    ),
+                  return _ListaMensagem(
+                    mensagem: 'Sem horários livres neste dia.',
+                    aoAtualizar: _carregarSlots,
                   );
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    _carregarSlots();
-                    await _slotsFuture;
-                  },
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 2.4,
-                    ),
-                    itemCount: slots.length,
-                    itemBuilder: (context, index) {
-                      final horaCompleta = slots[index]; // "HH:MM:SS"
-                      final horaExibida = horaCompleta.substring(0, 5);
-                      return OutlinedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ConfirmacaoScreen(
-                                servico: widget.servico,
-                                staff: widget.staff,
-                                dia: _diaSelecionado,
-                                horaInicio: horaCompleta,
-                              ),
-                            ),
+                  onRefresh: () async => _carregarSlots(),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final colunas = constraints.maxWidth > 700 ? 6 : 3;
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: colunas,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 2.4,
+                        ),
+                        itemCount: slots.length,
+                        itemBuilder: (context, index) {
+                          final horaCompleta = slots[index];
+                          final horaExibida = horaCompleta.substring(0, 5);
+                          return OutlinedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ConfirmacaoScreen(
+                                    servico: widget.servico,
+                                    staff: widget.staff,
+                                    dia: _diaSelecionado,
+                                    horaInicio: horaCompleta,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(horaExibida),
                           );
                         },
-                        child: Text(horaExibida),
                       );
                     },
                   ),
@@ -164,12 +144,39 @@ class _SlotsScreenState extends State<SlotsScreen> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
+class _ListaMensagem extends StatelessWidget {
+  const _ListaMensagem({required this.mensagem, required this.aoAtualizar});
+
+  final String mensagem;
+  final VoidCallback aoAtualizar;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async => aoAtualizar(),
+      child: ListView(
+        children: [
+          const SizedBox(height: 120),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(mensagem, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CartaoDia extends StatelessWidget {
+  const _CartaoDia({
+    required this.dia,
+    required this.selecionado,
+    required this.onTap,
+  });
+
   final DateTime dia;
   final bool selecionado;
   final VoidCallback onTap;
-
-  const _CartaoDia({required this.dia, required this.selecionado, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

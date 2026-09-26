@@ -1,0 +1,151 @@
+import 'package:client_app/data/agenda_exception.dart';
+import 'package:client_app/data/agenda_local.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:client_app/data/agenda_repository.dart';
+
+Future<AgendaRepository> _agenda() async {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  final db = await openDatabase(
+    inMemoryDatabasePath,
+    version: 1,
+    singleInstance: false,
+    onConfigure: (db) async {
+      await db.execute('PRAGMA foreign_keys = ON');
+    },
+    onCreate: (db, version) => AgendaLocal.criarSchema(db),
+  );
+  return AgendaLocal(db);
+}
+
+DateTime _proximaSegunda() {
+  var dia = DateTime.now().add(const Duration(days: 1));
+  while (dia.weekday != DateTime.monday) {
+    dia = dia.add(const Duration(days: 1));
+  }
+  return DateTime(dia.year, dia.month, dia.day);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('marcar ocupa o slot e cancelar liberta-o', () async {
+    final agenda = await _agenda();
+    final ana = await agenda.criarStaff(nome: 'Ana');
+    final limpeza = await agenda.criarServico(
+      nome: 'Limpeza',
+      duracaoMinutos: 60,
+      preco: 35,
+    );
+    await agenda.definirServicosDoStaff(ana.id, [limpeza.id]);
+    await agenda.criarHorario(
+      staffId: ana.id,
+      diaSemana: 0,
+      horaInicio: '09:00',
+      horaFim: '12:00',
+    );
+
+    final dia = _proximaSegunda();
+    final livres = await agenda.obterSlots(
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      dia: dia,
+    );
+    expect(livres, ['09:00:00', '10:00:00', '11:00:00']);
+
+    final marcacao = await agenda.criarMarcacao(
+      clienteNome: 'Rita',
+      clienteTelefone: '912345678',
+      clienteEmail: 'rita@example.com',
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      data: dia,
+      horaInicio: '10:00',
+    );
+    expect(marcacao.horaInicio, '10:00:00');
+    expect(marcacao.horaFim, '11:00:00');
+    expect(marcacao.staffNome, 'Ana');
+
+    expect(
+      () => agenda.criarMarcacao(
+        clienteNome: 'Inês',
+        clienteTelefone: '913333333',
+        clienteEmail: 'ines@example.com',
+        staffId: ana.id,
+        servicoId: limpeza.id,
+        data: dia,
+        horaInicio: '10:00',
+      ),
+      throwsA(isA<AgendaException>()),
+    );
+
+    final ocupados = await agenda.obterSlots(
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      dia: dia,
+    );
+    expect(ocupados, ['09:00:00', '11:00:00']);
+
+    await agenda.cancelarMarcacao(marcacao.id);
+    final outraVez = await agenda.obterSlots(
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      dia: dia,
+    );
+    expect(outraVez, ['09:00:00', '10:00:00', '11:00:00']);
+  });
+
+  test('a marcação exige nome, telefone e email', () async {
+    final agenda = await _agenda();
+    final ana = await agenda.criarStaff(nome: 'Ana');
+    final limpeza = await agenda.criarServico(nome: 'Limpeza', duracaoMinutos: 60);
+    await agenda.definirServicosDoStaff(ana.id, [limpeza.id]);
+    await agenda.criarHorario(
+      staffId: ana.id,
+      diaSemana: 0,
+      horaInicio: '09:00',
+      horaFim: '12:00',
+    );
+
+    expect(
+      () => agenda.criarMarcacao(
+        clienteNome: 'Rita',
+        clienteTelefone: '912345678',
+        staffId: ana.id,
+        servicoId: limpeza.id,
+        data: _proximaSegunda(),
+        horaInicio: '09:00',
+      ),
+      throwsA(isA<AgendaException>()),
+    );
+  });
+
+  test('profissional com marcações fica inativo em vez de ser apagado', () async {
+    final agenda = await _agenda();
+    final ana = await agenda.criarStaff(nome: 'Ana');
+    final limpeza = await agenda.criarServico(nome: 'Limpeza', duracaoMinutos: 60);
+    await agenda.definirServicosDoStaff(ana.id, [limpeza.id]);
+    await agenda.criarHorario(
+      staffId: ana.id,
+      diaSemana: 0,
+      horaInicio: '09:00',
+      horaFim: '12:00',
+    );
+    await agenda.criarMarcacao(
+      clienteNome: 'Rita',
+      clienteTelefone: '912345678',
+      clienteEmail: 'rita@example.com',
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      data: _proximaSegunda(),
+      horaInicio: '09:00',
+    );
+
+    final aviso = await agenda.apagarStaff(ana.id);
+    expect(aviso, isNotNull);
+    final staff = await agenda.listarStaff();
+    expect(staff.single.ativo, isFalse);
+  });
+}
