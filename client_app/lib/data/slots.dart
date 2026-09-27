@@ -23,16 +23,22 @@ class IntervaloOcupado {
   final int fimMinutos;
 }
 
+/// Minutos entre cada hora que se pode escolher. Mudar para 10 se a grelha de 5 ficar apertada.
+const int passoMarcacaoMinutos = 5;
+
 /// Horários de início ainda livres, no formato HH:MM:SS.
-/// Os slots avançam pela duração do serviço, alinhados ao início de cada bloco.
+/// A grelha avança de [passoMinutos] em [passoMinutos]. Fecha só as horas que
+/// caem dentro de uma marcação já feita. A gravação é que recusa um início
+/// cujo serviço atravessasse essa marcação.
 List<String> calcularSlotsLivres({
   required int duracaoMinutos,
   required DateTime dia,
   required List<BlocoTrabalho> blocos,
   required List<IntervaloOcupado> ocupados,
   required DateTime agora,
+  int passoMinutos = passoMarcacaoMinutos,
 }) {
-  if (duracaoMinutos <= 0) return [];
+  if (duracaoMinutos <= 0 || passoMinutos <= 0) return [];
 
   final diaLocal = soData(dia);
   final diaSemana = diaLocal.weekday - 1;
@@ -43,7 +49,6 @@ List<String> calcularSlotsLivres({
   for (final bloco in doDia) {
     var cursor = bloco.inicioMinutos;
     while (cursor + duracaoMinutos <= bloco.fimMinutos) {
-      final fimCandidato = cursor + duracaoMinutos;
       final inicio = DateTime(
         diaLocal.year,
         diaLocal.month,
@@ -51,14 +56,14 @@ List<String> calcularSlotsLivres({
         cursor ~/ 60,
         cursor % 60,
       );
-      final sobrepoe = ocupados.any(
-        (ocupado) => cursor < ocupado.fimMinutos && fimCandidato > ocupado.inicioMinutos,
+      final comecaEmMarcacao = ocupados.any(
+        (ocupado) => cursor >= ocupado.inicioMinutos && cursor < ocupado.fimMinutos,
       );
-      if (!inicio.isBefore(agora) && !sobrepoe) {
+      if (!inicio.isBefore(agora) && !comecaEmMarcacao) {
         final hora = horaDeMinutos(cursor);
         if (!livres.contains(hora)) livres.add(hora);
       }
-      cursor += duracaoMinutos;
+      cursor += passoMinutos;
     }
   }
   return livres;

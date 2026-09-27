@@ -24,7 +24,11 @@ class _ServicosGestaoScreenState extends State<ServicosGestaoScreen> {
     _future = _agenda.listarServicos();
   }
 
-  void _recarregar() => setState(() => _future = _agenda.listarServicos());
+  void _recarregar() {
+    setState(() {
+      _future = _agenda.listarServicos();
+    });
+  }
 
   void _aviso(Object erro) {
     if (!mounted) return;

@@ -25,7 +25,9 @@ class _StaffGestaoScreenState extends State<StaffGestaoScreen> {
   }
 
   void _recarregar() {
-    setState(() => _future = _agenda.listarStaff());
+    setState(() {
+      _future = _agenda.listarStaff();
+    });
   }
 
   void _aviso(Object erro) {

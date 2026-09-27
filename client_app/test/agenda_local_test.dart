@@ -53,7 +53,9 @@ void main() {
       servicoId: limpeza.id,
       dia: dia,
     );
-    expect(livres, ['09:00:00', '10:00:00', '11:00:00']);
+    expect(livres.first, '09:00:00');
+    expect(livres, contains('09:05:00'));
+    expect(livres.last, '11:00:00');
 
     final marcacao = await agenda.criarMarcacao(
       clienteNome: 'Rita',
@@ -76,6 +78,19 @@ void main() {
         staffId: ana.id,
         servicoId: limpeza.id,
         data: dia,
+        horaInicio: '09:30',
+      ),
+      throwsA(isA<AgendaException>()),
+    );
+
+    expect(
+      () => agenda.criarMarcacao(
+        clienteNome: 'Inês',
+        clienteTelefone: '913333333',
+        clienteEmail: 'ines@example.com',
+        staffId: ana.id,
+        servicoId: limpeza.id,
+        data: dia,
         horaInicio: '10:00',
       ),
       throwsA(isA<AgendaException>()),
@@ -86,7 +101,11 @@ void main() {
       servicoId: limpeza.id,
       dia: dia,
     );
-    expect(ocupados, ['09:00:00', '11:00:00']);
+    expect(ocupados, contains('09:00:00'));
+    expect(ocupados, contains('09:55:00'));
+    expect(ocupados, contains('11:00:00'));
+    expect(ocupados, isNot(contains('10:00:00')));
+    expect(ocupados, isNot(contains('10:55:00')));
 
     await agenda.cancelarMarcacao(marcacao.id);
     final outraVez = await agenda.obterSlots(
@@ -94,7 +113,9 @@ void main() {
       servicoId: limpeza.id,
       dia: dia,
     );
-    expect(outraVez, ['09:00:00', '10:00:00', '11:00:00']);
+    expect(outraVez, contains('10:00:00'));
+    expect(outraVez.first, '09:00:00');
+    expect(outraVez.last, '11:00:00');
   });
 
   test('a marcação exige nome, telefone e email', () async {

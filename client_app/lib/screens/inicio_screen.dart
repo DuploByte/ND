@@ -31,40 +31,59 @@ class _EntradaGestor extends StatelessWidget {
       appBar: AppBar(title: const Text('Nature Derme')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 440),
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(Icons.spa, size: 64, color: tema.colorScheme.primary),
-                const SizedBox(height: 16),
-                Text(
-                  'Agenda da clínica',
-                  textAlign: TextAlign.center,
-                  style: tema.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: tema.colorScheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tema.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Icon(Icons.spa, size: 28, color: tema.colorScheme.primary),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Agenda da clínica',
+                      style: tema.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Aqui geres profissionais, serviços, horários e marcações.',
+                      style: TextStyle(color: tema.colorScheme.onSurfaceVariant, height: 1.4),
+                    ),
+                    if (estado.erroInicial != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        estado.erroInicial!,
+                        style: TextStyle(color: tema.colorScheme.error),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    FilledButton(
+                      onPressed: estado.erroInicial == null ? () => _abrirGestao(context) : null,
+                      child: const Text('Gestão'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Aqui geres profissionais, serviços, horários e marcações.',
-                  textAlign: TextAlign.center,
-                ),
-                if (estado.erroInicial != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    estado.erroInicial!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: tema.colorScheme.error),
-                  ),
-                ],
-                const SizedBox(height: 32),
-                FilledButton(
-                  onPressed: estado.erroInicial == null ? () => _abrirGestao(context) : null,
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text('Gestão'),
-                ),
-              ],
+              ),
             ),
           ),
         ),

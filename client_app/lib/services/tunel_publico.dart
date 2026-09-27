@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -10,7 +8,6 @@ import '../data/agenda_exception.dart';
 
 class TunelPublico {
   Process? _processo;
-  bool _aEncerrar = false;
 
   bool get ligado => _processo != null;
 
@@ -18,10 +15,22 @@ class TunelPublico {
     if (_processo != null) return;
     final exe = await _garantirNgrok();
     await _terminarProcessoAnterior();
+    final pasta = await _pasta();
+    final log = File(p.join(pasta.path, 'ngrok.log'));
+    if (await log.exists()) await log.delete();
 
     final processo = await Process.start(
       exe,
-      ['http', '127.0.0.1:8080', '--url', urlPublico],
+      [
+        'http',
+        '127.0.0.1:8080',
+        '--log',
+        log.path,
+        '--log-format',
+        'logfmt',
+        '--url',
+        urlPublico,
+      ],
       environment: {
         ...Platform.environment,
         'NGROK_AUTHTOKEN': token,
@@ -29,51 +38,73 @@ class TunelPublico {
     );
     _processo = processo;
     await _guardarPid(processo.pid);
+    processo.stdout.listen((_) {});
+    processo.stderr.listen((_) {});
 
-    final saida = StringBuffer();
-    final concluido = Completer<void>();
+    var terminou = false;
+    processo.exitCode.then((_) => terminou = true);
 
-    void ler(String linha) {
-      final limpa = linha.replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '').trim();
-      if (limpa.isEmpty) return;
-      saida.writeln(limpa);
-      final minusculas = limpa.toLowerCase();
-      if (minusculas.contains('started tunnel') || minusculas.contains('url=$urlPublico'.toLowerCase())) {
-        if (!concluido.isCompleted) concluido.complete();
+    final prazo = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(prazo)) {
+      var texto = '';
+      try {
+        if (await log.exists()) texto = await log.readAsString();
+      } catch (_) {}
+      final erro = _erroDeLog(texto);
+      if (erro != null) {
+        await parar();
+        throw AgendaException(erro);
       }
-      if (minusculas.startsWith('error') || minusculas.contains('err_ngrok') || minusculas.contains('failed to')) {
-        if (!concluido.isCompleted) {
-          concluido.completeError(AgendaException(_mensagemUtil(saida.toString())));
-        }
+      if (texto.toLowerCase().contains('started tunnel') || await _enderecoAtivo(urlPublico)) {
+        return;
       }
-    }
-
-    processo.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(ler);
-    processo.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(ler);
-    processo.exitCode.then((codigo) {
-      if (!concluido.isCompleted && !_aEncerrar) {
-        concluido.completeError(
-          AgendaException(_mensagemUtil(saida.toString().isEmpty ? 'O túnel fechou ($codigo).' : saida.toString())),
+      if (terminou) {
+        await parar();
+        throw AgendaException(
+          texto.trim().isEmpty
+              ? 'O ngrok fechou antes de publicar o endereço.'
+              : _erroDeLog(texto) ?? 'O ngrok fechou antes de publicar o endereço.',
         );
       }
-    });
-
-    try {
-      await concluido.future.timeout(const Duration(seconds: 30));
-    } on TimeoutException {
-      await parar();
-      throw AgendaException(
-        'O endereço público não ficou ativo. Confirma o token e o domínio grátis do ngrok.',
-      );
-    } catch (erro) {
-      await parar();
-      if (erro is AgendaException) rethrow;
-      throw AgendaException('Não foi possível publicar a agenda na internet.');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
     }
+
+    await parar();
+    throw AgendaException(
+      'O endereço público não ficou ativo. Confirma o token e o domínio grátis do ngrok.',
+    );
+  }
+
+  Future<bool> _enderecoAtivo(String urlPublico) async {
+    for (var porta = 4040; porta <= 4043; porta++) {
+      try {
+        final resposta = await http
+            .get(Uri.parse('http://127.0.0.1:$porta/api/tunnels'))
+            .timeout(const Duration(seconds: 1));
+        if (resposta.statusCode == 200 && resposta.body.contains(urlPublico)) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  String? _erroDeLog(String texto) {
+    final minusculas = texto.toLowerCase();
+    if (minusculas.contains('already online') || minusculas.contains('err_ngrok_334')) {
+      return 'Este endereço já está a ser usado por outro ngrok. Fecha essa janela e tenta outra vez.';
+    }
+    if (minusculas.contains('authentication failed') ||
+        (minusculas.contains('authtoken') && minusculas.contains('err_ngrok'))) {
+      return 'O token do ngrok não foi aceite.';
+    }
+    if (minusculas.contains('failed to start tunnel')) {
+      return 'O ngrok não aceitou este endereço. Confirma o domínio grátis.';
+    }
+    return null;
   }
 
   Future<void> parar() async {
-    _aEncerrar = true;
     final processo = _processo;
     _processo = null;
     processo?.kill();
@@ -84,7 +115,6 @@ class TunelPublico {
     }
     final ficheiro = File(p.join(pasta.path, 'ngrok.pid'));
     if (await ficheiro.exists()) await ficheiro.delete();
-    _aEncerrar = false;
   }
 
   Future<Directory> _pasta() async {
@@ -147,20 +177,4 @@ class TunelPublico {
     return int.tryParse((await ficheiro.readAsString()).trim());
   }
 
-  String _mensagemUtil(String saida) {
-    final linhas = saida
-        .split('\n')
-        .map((linha) => linha.trim())
-        .where((linha) => linha.isNotEmpty)
-        .toList();
-    if (linhas.isEmpty) {
-      return 'Não foi possível publicar a agenda na internet.';
-    }
-    final ultima = linhas.last;
-    if (ultima.toLowerCase().contains('authentication') || ultima.toLowerCase().contains('authtoken')) {
-      return 'O token do ngrok não foi aceite.';
-    }
-    if (ultima.length > 280) return '${ultima.substring(0, 280)}...';
-    return ultima;
-  }
 }

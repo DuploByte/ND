@@ -96,6 +96,27 @@ class _GestaoScreenState extends State<GestaoScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const _Atalho(
+                  icone: Icons.person,
+                  titulo: 'Profissionais',
+                  destino: StaffGestaoScreen(),
+                ),
+                const _Atalho(
+                  icone: Icons.spa,
+                  titulo: 'Serviços',
+                  destino: ServicosGestaoScreen(),
+                ),
+                const _Atalho(
+                  icone: Icons.schedule,
+                  titulo: 'Horários',
+                  destino: HorariosGestaoScreen(),
+                ),
+                const _Atalho(
+                  icone: Icons.event_note,
+                  titulo: 'Marcações',
+                  destino: MarcacoesGestaoScreen(),
+                ),
+                const SizedBox(height: 8),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -111,7 +132,8 @@ class _GestaoScreenState extends State<GestaoScreen> {
                           'Os clientes marcam no telemóvel, em qualquer país. Os dados ficam neste computador, por isso ele tem de ficar ligado.\n\n'
                           '1. Cria uma conta grátis em ngrok.com\n'
                           '2. Copia o authtoken e o domínio grátis (acaba em ngrok-free.dev)\n'
-                          '3. Cola-os aqui e liga a opção',
+                          '3. Cola-os aqui e liga a opção\n\n'
+                          'Ignora o passo 4 do ngrok. O policy.yaml com login Google impede os clientes de marcar.',
                         ),
                         const SizedBox(height: 12),
                         TextField(
@@ -161,33 +183,12 @@ class _GestaoScreenState extends State<GestaoScreen> {
                             ],
                           ),
                           const Text(
-                            'Volta a instalar a app no telemóvel para os clientes usarem este endereço sem o configurarem.',
+                            'A vista do cliente fica para depois. Enquanto isso, as marcações criam-se aqui no computador.',
                           ),
                         ],
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                const _Atalho(
-                  icone: Icons.person,
-                  titulo: 'Profissionais',
-                  destino: StaffGestaoScreen(),
-                ),
-                const _Atalho(
-                  icone: Icons.spa,
-                  titulo: 'Serviços',
-                  destino: ServicosGestaoScreen(),
-                ),
-                const _Atalho(
-                  icone: Icons.schedule,
-                  titulo: 'Horários',
-                  destino: HorariosGestaoScreen(),
-                ),
-                const _Atalho(
-                  icone: Icons.event_note,
-                  titulo: 'Marcações',
-                  destino: MarcacoesGestaoScreen(),
                 ),
                 const SizedBox(height: 12),
                 Align(

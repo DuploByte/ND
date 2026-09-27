@@ -373,6 +373,17 @@ class AgendaLocal implements AgendaRepository {
       }
       final servico = await _exigirServico(txn, servicoId);
       final fim = horaDeMinutos(minutosDeHora(hora) + servico.duracaoMinutos);
+      final cruzamentos = await txn.query(
+        'marcacoes',
+        where: 'staff_id = ? AND data = ? AND estado != ? AND hora_inicio < ? AND hora_fim > ?',
+        whereArgs: [staffId, dataIso(soData(data)), 'cancelada', fim, hora],
+      );
+      if (cruzamentos.isNotEmpty) {
+        throw AgendaException(
+          'Este horário iria cruzar outra marcação. Escolhe uma hora que acabe antes dela.',
+          estadoHttp: 409,
+        );
+      }
       final id = await txn.insert('marcacoes', {
         'cliente_nome': nome,
         'cliente_email': email,

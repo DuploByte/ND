@@ -54,10 +54,14 @@ class _HorariosGestaoScreenState extends State<HorariosGestaoScreen> {
   void _carregarHorarios() {
     final id = _staffId;
     if (id == null) {
-      setState(() => _horarios = Future.value([]));
+      setState(() {
+        _horarios = Future.value([]);
+      });
       return;
     }
-    setState(() => _horarios = _agenda.listarHorarios(id));
+    setState(() {
+      _horarios = _agenda.listarHorarios(id);
+    });
   }
 
   Future<TimeOfDay?> _escolherHora(TimeOfDay inicial) {

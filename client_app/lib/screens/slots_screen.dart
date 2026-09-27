@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 import '../estado/agenda_estado.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
+import '../util/tempo.dart';
+import '../widgets/largura.dart';
+import '../widgets/seletor_dia_hora.dart';
 import 'confirmacao_screen.dart';
 
 class SlotsScreen extends StatefulWidget {
@@ -17,202 +20,119 @@ class SlotsScreen extends StatefulWidget {
 }
 
 class _SlotsScreenState extends State<SlotsScreen> {
-  late DateTime _diaSelecionado;
+  late DateTime _dia;
+  String? _hora;
   Future<List<String>>? _slotsFuture;
-  late final List<DateTime> _proximosDias;
+  late final List<DateTime> _dias;
 
   @override
   void initState() {
     super.initState();
-    final hoje = DateTime.now();
-    _proximosDias = List.generate(
-      21,
-      (i) => DateTime(hoje.year, hoje.month, hoje.day + i),
-    );
-    _diaSelecionado = _proximosDias.first;
+    final hoje = soData(DateTime.now());
+    _dias = List.generate(45, (i) => hoje.add(Duration(days: i)));
+    _dia = _dias.first;
     _carregarSlots();
   }
 
   void _carregarSlots() {
     setState(() {
+      _hora = null;
       _slotsFuture = AgendaEstado.instancia.repositorio.obterSlots(
         staffId: widget.staff.id,
         servicoId: widget.servico.id,
-        dia: _diaSelecionado,
+        dia: _dia,
       );
     });
   }
 
-  void _selecionarDia(DateTime dia) {
-    setState(() => _diaSelecionado = dia);
+  void _escolherDia(DateTime dia) {
+    setState(() => _dia = soData(dia));
     _carregarSlots();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('Com ${widget.staff.nome}')),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 88,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              itemCount: _proximosDias.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final dia = _proximosDias[index];
-                return _CartaoDia(
-                  dia: dia,
-                  selecionado: _mesmoDia(dia, _diaSelecionado),
-                  onTap: () => _selecionarDia(dia),
-                );
-              },
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: FutureBuilder<List<String>>(
-              future: _slotsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return _ListaMensagem(
-                    mensagem: snapshot.error.toString(),
-                    aoAtualizar: _carregarSlots,
-                  );
-                }
-
-                final slots = snapshot.data ?? [];
-                if (slots.isEmpty) {
-                  return _ListaMensagem(
-                    mensagem: 'Sem horários livres neste dia.',
-                    aoAtualizar: _carregarSlots,
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async => _carregarSlots(),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final colunas = constraints.maxWidth > 700 ? 6 : 3;
-                      return GridView.builder(
-                        padding: const EdgeInsets.all(16),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: colunas,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 2.4,
-                        ),
-                        itemCount: slots.length,
-                        itemBuilder: (context, index) {
-                          final horaCompleta = slots[index];
-                          final horaExibida = horaCompleta.substring(0, 5);
-                          return OutlinedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ConfirmacaoScreen(
-                                    servico: widget.servico,
-                                    staff: widget.staff,
-                                    dia: _diaSelecionado,
-                                    horaInicio: horaCompleta,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Text(horaExibida),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+  String _rotuloBotao() {
+    if (_hora == null) return 'Escolhe o dia e a hora';
+    final data = DateFormat("EEEE, d 'de' MMMM", 'pt_PT').format(_dia);
+    return 'Continuar · $data · ${_hora!.substring(0, 5)}';
   }
 
-  bool _mesmoDia(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-}
-
-class _ListaMensagem extends StatelessWidget {
-  const _ListaMensagem({required this.mensagem, required this.aoAtualizar});
-
-  final String mensagem;
-  final VoidCallback aoAtualizar;
-
-  @override
-  Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () async => aoAtualizar(),
-      child: ListView(
-        children: [
-          const SizedBox(height: 120),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(mensagem, textAlign: TextAlign.center),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CartaoDia extends StatelessWidget {
-  const _CartaoDia({
-    required this.dia,
-    required this.selecionado,
-    required this.onTap,
-  });
-
-  final DateTime dia;
-  final bool selecionado;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final diaSemana = DateFormat('EEE', 'pt_PT').format(dia);
-    final cor = Theme.of(context).colorScheme;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 56,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selecionado ? cor.primary : cor.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+  void _continuar() {
+    final hora = _hora;
+    if (hora == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ConfirmacaoScreen(
+          servico: widget.servico,
+          staff: widget.staff,
+          dia: _dia,
+          horaInicio: hora,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              diaSemana.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                color: selecionado ? cor.onPrimary : cor.onSurfaceVariant,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.servico.nome)),
+      body: Largura(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.staff.nome,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${widget.servico.duracaoMinutos} min',
+                style: TextStyle(color: cor.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: FutureBuilder<List<String>>(
+                  future: _slotsFuture,
+                  builder: (context, snapshot) {
+                    final erro = snapshot.hasError ? snapshot.error.toString() : null;
+                    return SeletorDiaHora(
+                      dias: _dias,
+                      dia: _dia,
+                      hora: _hora,
+                      horas: snapshot.data,
+                      aCarregar: snapshot.connectionState == ConnectionState.waiting,
+                      mensagemVazia: erro ?? 'Não há horas livres neste dia.',
+                      aoEscolherDia: _escolherDia,
+                      aoEscolherHora: (hora) => setState(() => _hora = hora),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Material(
+        color: const Color(0xFFF3F6F4),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _hora == null ? null : _continuar,
+                    child: Text(_rotuloBotao()),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              '${dia.day}',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: selecionado ? cor.onPrimary : cor.onSurface,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

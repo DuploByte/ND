@@ -150,9 +150,13 @@ class AgendaEstado extends ChangeNotifier {
 
   Future<void> _sincronizarEnderecoNoProjeto(String url) async {
     var dir = Directory.current;
-    for (var i = 0; i < 5; i++) {
-      final ficheiro = File(p.join(dir.path, 'lib', 'configuracao.dart'));
-      if (await ficheiro.exists()) {
+    for (var i = 0; i < 8; i++) {
+      final candidatos = [
+        File(p.join(dir.path, 'lib', 'configuracao.dart')),
+        File(p.join(dir.path, 'client_app', 'lib', 'configuracao.dart')),
+      ];
+      for (final ficheiro in candidatos) {
+        if (!await ficheiro.exists()) continue;
         await ficheiro.writeAsString(
           '/// Endereço público da agenda. Os telemóveis usam este valor.\n'
           'const String enderecoAgenda = ${jsonEncode(url)};\n',

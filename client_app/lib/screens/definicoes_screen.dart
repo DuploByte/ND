@@ -70,7 +70,7 @@ class _DefinicoesScreenState extends State<DefinicoesScreen> {
                       controller: _url,
                       decoration: const InputDecoration(
                         labelText: 'Endereço',
-                        hintText: '192.168.1.10:8080',
+                        hintText: 'https://o-teu-nome.ngrok-free.dev',
                       ),
                       keyboardType: TextInputType.url,
                     ),

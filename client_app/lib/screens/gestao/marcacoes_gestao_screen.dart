@@ -6,6 +6,7 @@ import '../../estado/agenda_estado.dart';
 import '../../models/marcacao.dart';
 import '../../util/tempo.dart';
 import '../../widgets/largura.dart';
+import 'nova_marcacao_screen.dart';
 
 class MarcacoesGestaoScreen extends StatefulWidget {
   const MarcacoesGestaoScreen({super.key});
@@ -26,7 +27,11 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
     _future = _agenda.listarMarcacoes();
   }
 
-  void _recarregar() => setState(() => _future = _agenda.listarMarcacoes());
+  void _recarregar() {
+    setState(() {
+      _future = _agenda.listarMarcacoes();
+    });
+  }
 
   Future<void> _cancelar(Marcacao marcacao) async {
     final confirmar = await showDialog<bool>(
@@ -53,10 +58,23 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
     }
   }
 
+  Future<void> _nova() async {
+    final criou = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const NovaMarcacaoScreen()),
+    );
+    if (criou == true) _recarregar();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Marcações')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _nova,
+        icon: const Icon(Icons.add),
+        label: const Text('Nova marcação'),
+      ),
       body: Largura(
         child: Column(
           children: [
@@ -87,7 +105,7 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
                     );
                   }
                   return ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                     itemCount: lista.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
