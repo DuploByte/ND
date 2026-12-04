@@ -11,6 +11,7 @@ Environment=ND_DATA_DIR=/var/lib/naturederme
 Environment=ND_WEB_ROOT=/opt/naturederme/client_app/build/web
 Environment=ND_URL=https://naturederme.pt
 Environment=PORT=8080
+# Constrói o site com: flutter build web --release --pwa-strategy=none
 # Primeiro arranque apenas:
 # Environment=ND_GESTOR_NOME=Gestão
 # Environment=ND_GESTOR_EMAIL=teu@email.com

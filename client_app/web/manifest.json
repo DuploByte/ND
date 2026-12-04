@@ -1,35 +1,10 @@
 {
-    "name": "Nature Derme",
-    "short_name": "Nature Derme",
-    "start_url": ".",
-    "display": "standalone",
-    "background_color": "#F6F4F2",
-    "theme_color": "#6B3148",
-    "description": "Marcações da Nature Derme",
-    "orientation": "portrait-primary",
-    "prefer_related_applications": false,
-    "icons": [
-        {
-            "src": "icons/Icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "icons/Icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png"
-        },
-        {
-            "src": "icons/Icon-maskable-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "maskable"
-        },
-        {
-            "src": "icons/Icon-maskable-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "maskable"
-        }
-    ]
+  "name": "Nature Derme",
+  "short_name": "Nature Derme",
+  "start_url": ".",
+  "display": "browser",
+  "background_color": "#F6F4F2",
+  "theme_color": "#6B3148",
+  "description": "Marcações da Nature Derme — site no browser",
+  "icons": []
 }

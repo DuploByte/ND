@@ -11,8 +11,10 @@ Precisas do [Flutter](https://docs.flutter.dev/get-started/install).
 ```bash
 cd client_app
 flutter pub get
-flutter build web --release
+flutter build web --release --pwa-strategy=none
 ```
+
+O `--pwa-strategy=none` evita o “instalar app” do Chrome. O site abre só no browser.
 
 No PowerShell:
 
@@ -26,7 +28,7 @@ $env:ND_GESTOR_SENHA="palavra-passe"
 dart run bin/servidor.dart
 ```
 
-Abre [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Abre no Chrome: [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
 A primeira conta de gestão só é criada se ainda não existir e se definires as variáveis `ND_GESTOR_*`.
 

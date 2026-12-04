@@ -9,7 +9,7 @@ COPY assets assets
 COPY analysis_options.yaml ./
 
 RUN flutter pub get \
- && flutter build web --release
+ && flutter build web --release --pwa-strategy=none
 
 FROM ghcr.io/cirruslabs/flutter:stable
 
