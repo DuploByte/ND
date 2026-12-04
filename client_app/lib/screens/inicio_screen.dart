@@ -10,7 +10,6 @@ import '../widgets/barra.dart';
 import '../widgets/largura.dart';
 import '../widgets/mapa_clinica.dart';
 import '../widgets/marca_nd.dart';
-import 'conta_cliente_screen.dart';
 import 'servico_screen.dart';
 
 class EntradaCliente extends StatefulWidget {
@@ -44,11 +43,11 @@ class _EntradaClienteState extends State<EntradaCliente> {
       listenable: ClienteEstado.instancia,
       builder: (context, _) {
         final conta = ClienteEstado.instancia.conta;
-        if (conta == null) return const ContaClienteScreen();
-        if (conta.gestor) {
+        if (conta == null || conta.gestor) {
           if (!_jaMandou) {
             _jaMandou = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho('/admin'));
+            final destino = conta == null ? '/' : '/admin';
+            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho(destino));
           }
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }

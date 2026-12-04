@@ -1,53 +1,55 @@
 import 'package:flutter/material.dart';
 
+import '../estado/cliente_estado.dart';
 import '../util/navegar.dart' if (dart.library.html) '../util/navegar_web.dart';
-import '../widgets/marca_nd.dart';
+import 'conta_cliente_screen.dart';
 
-class EntradaSite extends StatelessWidget {
+/// Página inicial do site: pede login e só depois abre a área da conta.
+class EntradaSite extends StatefulWidget {
   const EntradaSite({super.key});
 
   @override
+  State<EntradaSite> createState() => _EntradaSiteState();
+}
+
+class _EntradaSiteState extends State<EntradaSite> {
+  bool _aVerificar = true;
+  bool _jaMandou = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restaurar();
+  }
+
+  Future<void> _restaurar() async {
+    await ClienteEstado.instancia.restaurar();
+    if (mounted) setState(() => _aVerificar = false);
+  }
+
+  void _abrirArea(bool gestor) {
+    if (_jaMandou) return;
+    _jaMandou = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      abrirCaminho(gestor ? '/admin' : '/clientes');
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const MarcaNd(),
-                const SizedBox(height: 28),
-                Text(
-                  'Nature Derme',
-                  textAlign: TextAlign.center,
-                  style: tema.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Efetua a tua Marcação!!!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 28),
-                FilledButton(
-                  onPressed: () => abrirCaminho('/clientes'),
-                  child: const Text('Iniciar sessão'),
-                ),
-                /*const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () => abrirCaminho('/admin'),
-                  child: const Text('Gestão'),
-                ),*/
-              ],
-            ),
-          ),
-        ),
-      ),
+    if (_aVerificar) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return ListenableBuilder(
+      listenable: ClienteEstado.instancia,
+      builder: (context, _) {
+        final conta = ClienteEstado.instancia.conta;
+        if (conta != null) {
+          _abrirArea(conta.gestor);
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        return const ContaClienteScreen();
+      },
     );
   }
 }
