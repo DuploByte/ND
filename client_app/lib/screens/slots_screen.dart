@@ -5,6 +5,7 @@ import '../estado/agenda_estado.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
 import '../util/tempo.dart';
+import '../widgets/barra.dart';
 import '../widgets/largura.dart';
 import '../widgets/seletor_dia_hora.dart';
 import 'confirmacao_screen.dart';
@@ -52,7 +53,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
 
   String _rotuloBotao() {
     if (_hora == null) return 'Escolhe o dia e a hora';
-    final data = DateFormat("EEEE, d 'de' MMMM", 'pt_PT').format(_dia);
+    final data = capitalizar(DateFormat("EEEE, d 'de' MMMM", 'pt_PT').format(_dia));
     return 'Continuar · $data · ${_hora!.substring(0, 5)}';
   }
 
@@ -76,7 +77,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
   Widget build(BuildContext context) {
     final cor = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.servico.nome)),
+      appBar: Barra(title: Text(widget.servico.nome)),
       body: Largura(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -116,11 +117,13 @@ class _SlotsScreenState extends State<SlotsScreen> {
         ),
       ),
       bottomNavigationBar: Material(
-        color: const Color(0xFFF3F6F4),
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Center(
+            child: Align(
+              alignment: Alignment.center,
+              heightFactor: 1,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: SizedBox(

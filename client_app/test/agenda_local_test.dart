@@ -169,4 +169,50 @@ void main() {
     final staff = await agenda.listarStaff();
     expect(staff.single.ativo, isFalse);
   });
+
+  test('a conta fica ligada ao email da sessão', () async {
+    final agenda = await _agenda() as AgendaLocal;
+    final conta = await agenda.criarConta(
+      nome: 'Rita',
+      email: 'Rita@Example.com',
+      telefone: '912345678',
+      senha: 'segredo',
+    );
+    expect(conta.email, 'rita@example.com');
+    expect(conta.token, isNotNull);
+
+    final atual = await agenda.contaPorToken(conta.token!);
+    expect(atual?.nome, 'Rita');
+    expect(atual?.email, 'rita@example.com');
+
+    expect(
+      () => agenda.criarConta(
+        nome: 'Outra',
+        email: 'rita@example.com',
+        telefone: '913333333',
+        senha: 'segredo',
+      ),
+      throwsA(isA<AgendaException>()),
+    );
+    expect(
+      () => agenda.entrarConta(email: 'rita@example.com', senha: 'errada'),
+      throwsA(isA<AgendaException>()),
+    );
+
+    final entrada = await agenda.entrarConta(email: 'rita@example.com', senha: 'segredo');
+    expect(entrada.id, conta.id);
+    expect(entrada.email, 'rita@example.com');
+    expect(entrada.gestor, isFalse);
+
+    await agenda.associarEmailGestao('dona@example.com');
+    final dona = await agenda.criarConta(
+      nome: 'Dona',
+      email: 'Dona@Example.com',
+      telefone: '914444444',
+      senha: 'segredo',
+    );
+    expect(dona.gestor, isTrue);
+    final outra = await agenda.entrarConta(email: 'rita@example.com', senha: 'segredo');
+    expect(outra.gestor, isFalse);
+  });
 }

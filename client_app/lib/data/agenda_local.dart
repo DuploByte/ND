@@ -1,15 +1,21 @@
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
+import 'dart:io';
 
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common/sqflite.dart';
+import 'package:sqflite_common/utils/utils.dart';
+
+import '../models/conta_cliente.dart';
 import '../models/horario.dart';
 import '../models/marcacao.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
+import '../util/senha_conta.dart';
 import '../util/telefone.dart';
 import '../util/tempo.dart';
 import 'agenda_exception.dart';
 import 'agenda_repository.dart';
+import 'lembrete_regras.dart';
+import 'pasta_dados.dart' if (dart.library.ui) 'pasta_dados_app.dart';
 import 'slots.dart';
 
 class AgendaLocal implements AgendaRepository {
@@ -17,14 +23,20 @@ class AgendaLocal implements AgendaRepository {
 
   final Database _db;
 
-  static Future<AgendaLocal> abrir() async {
-    final pasta = await getApplicationSupportDirectory();
-    final caminho = p.join(pasta.path, 'nd.db');
+  static Future<AgendaLocal> abrir({String? caminho}) async {
+    final ficheiro = caminho ?? p.join(await pastaDadosApp(), 'nd.db');
+    final pasta = Directory(p.dirname(ficheiro));
+    if (!await pasta.exists()) await pasta.create(recursive: true);
     final db = await openDatabase(
-      caminho,
-      version: 1,
+      ficheiro,
+      version: 4,
       onConfigure: _ligarChaves,
       onCreate: (db, version) => criarSchema(db),
+      onUpgrade: (db, antiga, nova) async {
+        if (antiga < 2) await _criarLembretes(db);
+        if (antiga < 3) await _criarContas(db);
+        if (antiga < 4) await _criarGestao(db);
+      },
     );
     return AgendaLocal(db);
   }
@@ -93,6 +105,62 @@ class AgendaLocal implements AgendaRepository {
     await db.execute(
       'CREATE INDEX idx_marcacoes_staff_data ON marcacoes(staff_id, data)',
     );
+    await _criarLembretes(db);
+    await _criarContas(db);
+  }
+
+  static Future<void> _criarContas(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS clientes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        telefone TEXT NOT NULL,
+        sal TEXT NOT NULL,
+        senha_hash TEXT NOT NULL,
+        criado_em TEXT NOT NULL,
+        gestor INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sessoes (
+        token TEXT PRIMARY KEY,
+        cliente_id INTEGER NOT NULL,
+        expira_em TEXT NOT NULL,
+        FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+      )
+    ''');
+    await _criarEmailsGestao(db);
+  }
+
+  static Future<void> _criarGestao(DatabaseExecutor db) async {
+    final colunas = await db.rawQuery('PRAGMA table_info(clientes)');
+    final temGestor = colunas.any((coluna) => coluna['name'] == 'gestor');
+    if (!temGestor) {
+      await db.execute('ALTER TABLE clientes ADD COLUMN gestor INTEGER NOT NULL DEFAULT 0');
+    }
+    await _criarEmailsGestao(db);
+  }
+
+  static Future<void> _criarEmailsGestao(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS emails_gestao (
+        email TEXT PRIMARY KEY COLLATE NOCASE
+      )
+    ''');
+  }
+
+  static Future<void> _criarLembretes(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lembretes (
+        marcacao_id INTEGER PRIMARY KEY,
+        enviado_em TEXT,
+        ultima_tentativa TEXT,
+        tentativas INTEGER NOT NULL DEFAULT 0,
+        ultimo_erro TEXT,
+        FOREIGN KEY (marcacao_id) REFERENCES marcacoes(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   @override
@@ -353,6 +421,7 @@ class AgendaLocal implements AgendaRepository {
     required DateTime data,
     required String horaInicio,
     String? notas,
+    bool comoGestor = false,
   }) async {
     final nome = _validarNome(clienteNome);
     final email = _validarEmail(clienteEmail);
@@ -407,13 +476,227 @@ class AgendaLocal implements AgendaRepository {
       SELECT m.id, m.cliente_nome, m.cliente_email, m.cliente_telefone,
              m.staff_id, m.servico_id, m.data, m.hora_inicio, m.hora_fim,
              m.estado, m.notas,
-             s.nome AS staff_nome, sv.nome AS servico_nome, sv.duracao_minutos
+             s.nome AS staff_nome, sv.nome AS servico_nome, sv.duracao_minutos,
+             CASE WHEN l.enviado_em IS NULL THEN 0 ELSE 1 END AS lembrete_enviado
       FROM marcacoes m
       JOIN staff s ON s.id = m.staff_id
       JOIN servicos sv ON sv.id = m.servico_id
+      LEFT JOIN lembretes l ON l.marcacao_id = m.id
       ORDER BY m.data, m.hora_inicio
     ''');
     return linhas.map((linha) => Marcacao.fromMap(_mapa(linha))).toList();
+  }
+
+  Future<Map<int, RegistoLembrete>> lerLembretes() async {
+    final linhas = await _db.query('lembretes');
+    return {
+      for (final linha in linhas)
+        linha['marcacao_id'] as int: RegistoLembrete(
+          enviadoEm: _data(linha['enviado_em']),
+          ultimaTentativa: _data(linha['ultima_tentativa']),
+          tentativas: linha['tentativas'] as int? ?? 0,
+        ),
+    };
+  }
+
+  Future<void> marcarLembreteEnviado(int id) async {
+    await _db.insert(
+      'lembretes',
+      {
+        'marcacao_id': id,
+        'enviado_em': DateTime.now().toIso8601String(),
+        'tentativas': 0,
+        'ultimo_erro': null,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> registarFalhaLembrete(int id, String erro) async {
+    await _db.rawInsert(
+      '''
+      INSERT INTO lembretes (marcacao_id, enviado_em, ultima_tentativa, tentativas, ultimo_erro)
+      VALUES (?, NULL, ?, 1, ?)
+      ON CONFLICT(marcacao_id) DO UPDATE SET
+        ultima_tentativa = excluded.ultima_tentativa,
+        tentativas = tentativas + 1,
+        ultimo_erro = excluded.ultimo_erro
+      ''',
+      [id, DateTime.now().toIso8601String(), erro],
+    );
+  }
+
+  Future<void> reporFalhasLembrete() async {
+    await _db.delete('lembretes', where: 'enviado_em IS NULL');
+  }
+
+  Future<ContaCliente> criarConta({
+    required String nome,
+    required String email,
+    required String telefone,
+    required String senha,
+    bool gestor = false,
+  }) async {
+    final nomeLimpo = _validarNome(nome);
+    final emailLimpo = _validarEmail(email).toLowerCase();
+    final telefoneLimpo = _validarTelefone(telefone);
+    _validarSenha(senha);
+    if (gestor) await _gravarEmailGestao(emailLimpo);
+    final associado = await _emailAssociado(emailLimpo);
+    final sal = salNovo();
+    int id;
+    try {
+      id = await _db.insert('clientes', {
+        'nome': nomeLimpo,
+        'email': emailLimpo,
+        'telefone': telefoneLimpo,
+        'sal': sal,
+        'senha_hash': hashSenha(senha, sal),
+        'criado_em': DateTime.now().toIso8601String(),
+        'gestor': associado ? 1 : 0,
+      });
+    } on DatabaseException catch (erro) {
+      if (erro.isUniqueConstraintError()) {
+        throw AgendaException('Já existe uma conta com este email.');
+      }
+      rethrow;
+    }
+    final token = await _abrirSessao(id);
+    return ContaCliente(
+      id: id,
+      nome: nomeLimpo,
+      email: emailLimpo,
+      telefone: telefoneLimpo,
+      token: token,
+      gestor: associado,
+    );
+  }
+
+  Future<ContaCliente> entrarConta({required String email, required String senha}) async {
+    final emailLimpo = _validarEmail(email).toLowerCase();
+    final linhas = await _db.query(
+      'clientes',
+      where: 'email = ?',
+      whereArgs: [emailLimpo],
+    );
+    if (linhas.isEmpty) {
+      throw AgendaException('Email ou palavra-passe incorretos.');
+    }
+    final linha = linhas.first;
+    final sal = linha['sal'] as String;
+    if (hashSenha(senha, sal) != linha['senha_hash']) {
+      throw AgendaException('Email ou palavra-passe incorretos.');
+    }
+    final id = linha['id'] as int;
+    final gestor = await _sincronizarGestao(id, emailLimpo, linha['gestor'] == 1);
+    final token = await _abrirSessao(id);
+    return ContaCliente(
+      id: id,
+      nome: linha['nome'] as String,
+      email: linha['email'] as String,
+      telefone: linha['telefone'] as String,
+      token: token,
+      gestor: gestor,
+    );
+  }
+
+  Future<ContaCliente?> contaPorToken(String token) async {
+    final linhas = await _db.rawQuery(
+      '''
+      SELECT c.id, c.nome, c.email, c.telefone, c.gestor, s.expira_em
+      FROM sessoes s
+      JOIN clientes c ON c.id = s.cliente_id
+      WHERE s.token = ?
+      ''',
+      [token],
+    );
+    if (linhas.isEmpty) return null;
+    final linha = linhas.first;
+    final expira = DateTime.tryParse(linha['expira_em'] as String);
+    if (expira == null || !expira.isAfter(DateTime.now())) {
+      await _db.delete('sessoes', where: 'token = ?', whereArgs: [token]);
+      return null;
+    }
+    final email = (linha['email'] as String).toLowerCase();
+    final id = linha['id'] as int;
+    final gestor = await _sincronizarGestao(id, email, linha['gestor'] == 1);
+    return ContaCliente(
+      id: id,
+      nome: linha['nome'] as String,
+      email: linha['email'] as String,
+      telefone: linha['telefone'] as String,
+      token: token,
+      gestor: gestor,
+    );
+  }
+
+  Future<List<String>> listarEmailsGestao() async {
+    final linhas = await _db.query('emails_gestao', orderBy: 'email COLLATE NOCASE');
+    return linhas.map((linha) => linha['email'] as String).toList();
+  }
+
+  Future<bool> existeGestor() async {
+    final total = await _contar('SELECT COUNT(*) FROM emails_gestao', []);
+    return total > 0;
+  }
+
+  Future<void> associarEmailGestao(String email) async {
+    final limpo = _validarEmail(email).toLowerCase();
+    await _gravarEmailGestao(limpo);
+    await _db.update('clientes', {'gestor': 1}, where: 'email = ?', whereArgs: [limpo]);
+  }
+
+  Future<void> retirarEmailGestao(String email) async {
+    final limpo = _validarEmail(email).toLowerCase();
+    final total = await _contar('SELECT COUNT(*) FROM emails_gestao', []);
+    if (total <= 1) {
+      throw AgendaException('Tem de ficar pelo menos um email na gestão.');
+    }
+    await _db.delete('emails_gestao', where: 'email = ?', whereArgs: [limpo]);
+    await _db.update('clientes', {'gestor': 0}, where: 'email = ?', whereArgs: [limpo]);
+  }
+
+  Future<bool> _emailAssociado(String email) async {
+    final total = await _contar(
+      'SELECT COUNT(*) FROM emails_gestao WHERE email = ?',
+      [email],
+    );
+    return total > 0;
+  }
+
+  Future<void> _gravarEmailGestao(String email) async {
+    await _db.insert(
+      'emails_gestao',
+      {'email': email},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<bool> _sincronizarGestao(int id, String email, bool jaGestor) async {
+    if (jaGestor || !await _emailAssociado(email)) return jaGestor;
+    await _db.update('clientes', {'gestor': 1}, where: 'id = ?', whereArgs: [id]);
+    return true;
+  }
+
+  Future<String> _abrirSessao(int clienteId) async {
+    final token = tokenNovo();
+    await _db.insert('sessoes', {
+      'token': token,
+      'cliente_id': clienteId,
+      'expira_em': DateTime.now().add(const Duration(days: 90)).toIso8601String(),
+    });
+    return token;
+  }
+
+  void _validarSenha(String senha) {
+    if (senha.trim().length < 6) {
+      throw AgendaException('A palavra-passe tem de ter pelo menos 6 caracteres.');
+    }
+  }
+
+  DateTime? _data(Object? valor) {
+    if (valor is! String || valor.isEmpty) return null;
+    return DateTime.tryParse(valor);
   }
 
   @override
@@ -524,7 +807,7 @@ class AgendaLocal implements AgendaRepository {
   }
 
   Future<int> _contar(String sql, List<Object?> args) async {
-    final valor = Sqflite.firstIntValue(await _db.rawQuery(sql, args));
+    final valor = firstIntValue(await _db.rawQuery(sql, args));
     return valor ?? 0;
   }
 

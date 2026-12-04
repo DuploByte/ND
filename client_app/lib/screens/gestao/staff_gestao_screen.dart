@@ -4,6 +4,7 @@ import '../../data/agenda_repository.dart';
 import '../../estado/agenda_estado.dart';
 import '../../models/servico.dart';
 import '../../models/staff.dart';
+import '../../widgets/barra.dart';
 import '../../widgets/largura.dart';
 
 class StaffGestaoScreen extends StatefulWidget {
@@ -122,7 +123,7 @@ class _StaffGestaoScreenState extends State<StaffGestaoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profissionais')),
+      appBar: Barra(title: const Text('Profissionais')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _criar,
         icon: const Icon(Icons.add),

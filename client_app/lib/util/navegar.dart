@@ -1,0 +1,1 @@
+void abrirCaminho(String caminho) {}

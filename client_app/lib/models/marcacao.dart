@@ -16,6 +16,7 @@ class Marcacao {
     required this.horaFim,
     required this.estado,
     this.notas,
+    this.lembreteEnviado = false,
   });
 
   final int id;
@@ -32,6 +33,7 @@ class Marcacao {
   final String horaFim;
   final String estado;
   final String? notas;
+  final bool lembreteEnviado;
 
   String get horaInicioCurta =>
       horaInicio.length >= 5 ? horaInicio.substring(0, 5) : horaInicio;
@@ -54,6 +56,7 @@ class Marcacao {
       horaFim: map['hora_fim'] as String,
       estado: map['estado'] as String? ?? 'confirmada',
       notas: _texto(map['notas']),
+      lembreteEnviado: map['lembrete_enviado'] == 1 || map['lembrete_enviado'] == true,
     );
   }
 
@@ -72,6 +75,7 @@ class Marcacao {
         'hora_fim': horaFim,
         'estado': estado,
         'notas': notas,
+        'lembrete_enviado': lembreteEnviado,
       };
 }
 

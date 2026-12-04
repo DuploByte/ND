@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../estado/agenda_estado.dart';
+import '../estado/cliente_estado.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
+import '../util/tempo.dart';
+import '../widgets/barra.dart';
+import '../widgets/largura.dart';
 import 'sucesso_screen.dart';
 
 class ConfirmacaoScreen extends StatefulWidget {
@@ -25,36 +29,31 @@ class ConfirmacaoScreen extends StatefulWidget {
 }
 
 class _ConfirmacaoScreenState extends State<ConfirmacaoScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nomeController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _telefoneController = TextEditingController();
-  final _notasController = TextEditingController();
+  final _notas = TextEditingController();
   bool _aEnviar = false;
 
   @override
   void dispose() {
-    _nomeController.dispose();
-    _emailController.dispose();
-    _telefoneController.dispose();
-    _notasController.dispose();
+    _notas.dispose();
     super.dispose();
   }
 
   Future<void> _confirmar() async {
-    if (!_formKey.currentState!.validate()) return;
+    final conta = ClienteEstado.instancia.conta;
+    if (conta == null) return;
 
     setState(() => _aEnviar = true);
     try {
+      final notas = _notas.text.trim();
       final marcacao = await AgendaEstado.instancia.repositorio.criarMarcacao(
-        clienteNome: _nomeController.text.trim(),
-        clienteEmail: _emailController.text.trim(),
-        clienteTelefone: _telefoneController.text.trim(),
+        clienteNome: conta.nome,
+        clienteEmail: conta.email,
+        clienteTelefone: conta.telefone,
         staffId: widget.staff.id,
         servicoId: widget.servico.id,
         data: widget.dia,
         horaInicio: widget.horaInicio,
-        notas: _vazio(_notasController.text),
+        notas: notas.isEmpty ? null : notas,
       );
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -69,113 +68,80 @@ class _ConfirmacaoScreenState extends State<ConfirmacaoScreen> {
     }
   }
 
-  String? _vazio(String valor) {
-    final limpo = valor.trim();
-    return limpo.isEmpty ? null : limpo;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final dataFormatada = DateFormat('EEEE, d MMMM', 'pt_PT').format(widget.dia);
+    final conta = ClienteEstado.instancia.conta;
+    final dataFormatada = capitalizar(DateFormat("EEEE, d 'de' MMMM", 'pt_PT').format(widget.dia));
     final horaExibida = widget.horaInicio.substring(0, 5);
+    final tema = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Confirmar marcação')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.servico.nome,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 4),
-                          Text('Com ${widget.staff.nome}'),
-                          const SizedBox(height: 4),
-                          Text('$dataFormatada às $horaExibida'),
-                        ],
-                      ),
+      appBar: Barra(title: const Text('Confirmar marcação')),
+      body: Largura(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.servico.nome,
+                      style: tema.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Dados do cliente', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _nomeController,
-                          decoration: const InputDecoration(labelText: 'Nome'),
-                          textCapitalization: TextCapitalization.words,
-                          validator: (valor) =>
-                              (valor == null || valor.trim().isEmpty) ? 'Preenche o nome.' : null,
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _telefoneController,
-                          decoration: const InputDecoration(labelText: 'Telefone'),
-                          keyboardType: TextInputType.phone,
-                          validator: (valor) {
-                            final digitos = (valor ?? '').replaceAll(RegExp(r'\D'), '');
-                            if (digitos.length < 9) return 'Indica um número de telefone válido.';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _emailController,
-                          decoration: const InputDecoration(labelText: 'Email'),
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (valor) {
-                            final texto = valor?.trim() ?? '';
-                            final partes = texto.split('@');
-                            if (partes.length != 2 || partes[0].isEmpty || !partes[1].contains('.')) {
-                              return 'Indica um email válido.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _notasController,
-                          decoration: const InputDecoration(labelText: 'Notas'),
-                          maxLines: 2,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _aEnviar ? null : _confirmar,
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                    child: _aEnviar
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Confirmar marcação'),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text('Com ${widget.staff.nome}'),
+                    const SizedBox(height: 4),
+                    Text('$dataFormatada às $horaExibida'),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            if (conta == null)
+              const Text('Entra na conta para marcar.')
+            else
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(conta.nome, style: tema.textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(conta.telefone),
+                      const SizedBox(height: 4),
+                      Text(conta.email),
+                      const SizedBox(height: 8),
+                      Text(
+                        'O lembrete vai para este email.',
+                        style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _notas,
+              decoration: const InputDecoration(labelText: 'Notas, se quiseres'),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _aEnviar || conta == null ? null : _confirmar,
+              child: _aEnviar
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text('Marcar · $dataFormatada · $horaExibida'),
+            ),
+          ],
+        ),
       ),
     );
   }

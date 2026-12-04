@@ -8,11 +8,15 @@ import '../data/agenda_exception.dart';
 
 class TunelPublico {
   Process? _processo;
+  bool _terminou = false;
 
   bool get ligado => _processo != null;
+  bool get vivo => _processo != null && !_terminou;
 
   Future<void> iniciar({required String token, required String urlPublico}) async {
-    if (_processo != null) return;
+    if (_processo != null && !_terminou) return;
+    _processo = null;
+    _terminou = false;
     final exe = await _garantirNgrok();
     await _terminarProcessoAnterior();
     final pasta = await _pasta();
@@ -42,7 +46,10 @@ class TunelPublico {
     processo.stderr.listen((_) {});
 
     var terminou = false;
-    processo.exitCode.then((_) => terminou = true);
+    processo.exitCode.then((_) {
+      terminou = true;
+      _terminou = true;
+    });
 
     final prazo = DateTime.now().add(const Duration(seconds: 30));
     while (DateTime.now().isBefore(prazo)) {
@@ -74,6 +81,8 @@ class TunelPublico {
       'O endereço público não ficou ativo. Confirma o token e o domínio grátis do ngrok.',
     );
   }
+
+  Future<bool> publicado(String urlPublico) => _enderecoAtivo(urlPublico);
 
   Future<bool> _enderecoAtivo(String urlPublico) async {
     for (var porta = 4040; porta <= 4043; porta++) {
@@ -107,6 +116,7 @@ class TunelPublico {
   Future<void> parar() async {
     final processo = _processo;
     _processo = null;
+    _terminou = false;
     processo?.kill();
     final pasta = await _pasta();
     final pid = await _lerPid(pasta);

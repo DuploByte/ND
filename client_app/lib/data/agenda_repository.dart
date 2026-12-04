@@ -51,6 +51,7 @@ abstract class AgendaRepository {
     required DateTime data,
     required String horaInicio,
     String? notas,
+    bool comoGestor = false,
   });
 
   Future<List<Marcacao>> listarMarcacoes();

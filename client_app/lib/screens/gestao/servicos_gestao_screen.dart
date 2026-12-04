@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../data/agenda_repository.dart';
 import '../../estado/agenda_estado.dart';
 import '../../models/servico.dart';
+import '../../widgets/barra.dart';
 import '../../widgets/largura.dart';
 
 class ServicosGestaoScreen extends StatefulWidget {
@@ -100,7 +101,7 @@ class _ServicosGestaoScreenState extends State<ServicosGestaoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Serviços')),
+      appBar: Barra(title: const Text('Serviços')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _criar,
         icon: const Icon(Icons.add),

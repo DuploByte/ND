@@ -5,6 +5,7 @@ import '../../data/agenda_repository.dart';
 import '../../estado/agenda_estado.dart';
 import '../../models/marcacao.dart';
 import '../../util/tempo.dart';
+import '../../widgets/barra.dart';
 import '../../widgets/largura.dart';
 import 'nova_marcacao_screen.dart';
 
@@ -69,7 +70,7 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Marcações')),
+      appBar: Barra(title: const Text('Marcações')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _nova,
         icon: const Icon(Icons.add),
@@ -128,9 +129,10 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
                           subtitle: Text(
                             '${marcacao.servicoNome} · ${marcacao.staffNome}'
                             '${contacto.isEmpty ? '' : '\n$contacto'}'
-                            '${marcacao.cancelada ? '\nCancelada' : ''}',
+                            '${marcacao.cancelada ? '\nCancelada' : ''}'
+                            '${marcacao.lembreteEnviado ? '\nLembrete enviado' : ''}',
                           ),
-                          isThreeLine: contacto.isNotEmpty || marcacao.cancelada,
+                          isThreeLine: contacto.isNotEmpty || marcacao.cancelada || marcacao.lembreteEnviado,
                           trailing: marcacao.cancelada
                               ? null
                               : TextButton(

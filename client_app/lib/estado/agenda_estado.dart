@@ -1,19 +1,10 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
 
-import '../configuracao.dart';
 import '../data/agenda_exception.dart';
 import '../data/agenda_local.dart';
 import '../data/agenda_remota.dart';
 import '../data/agenda_repository.dart';
-import '../services/definicoes.dart';
-import '../services/servidor_agenda.dart';
-import '../services/tunel_publico.dart';
-import '../util/papel.dart';
-import '../util/url_agenda.dart';
+import 'arranque_agenda.dart' if (dart.library.io) 'arranque_agenda_io.dart';
 
 class AgendaEstado extends ChangeNotifier {
   AgendaEstado._();
@@ -22,11 +13,12 @@ class AgendaEstado extends ChangeNotifier {
 
   AgendaRepository? _repo;
   AgendaLocal? _local;
-  ServidorAgenda? _servidor;
-  final TunelPublico _tunel = TunelPublico();
-  bool _aLigar = false;
+
+  Future<String?> Function()? ligarInternet;
+  Future<void> Function()? pararInternet;
 
   bool servidorLigado = false;
+  bool siteLocalAberto = false;
   String? enderecoPublico;
   String? erroServidor;
   String? erroInicial;
@@ -42,130 +34,38 @@ class AgendaEstado extends ChangeNotifier {
     return repo;
   }
 
-  Future<void> iniciar() async {
-    if (eGestorWindows) {
-      _local = await AgendaLocal.abrir();
-      _repo = _local;
-      if (await Definicoes.servidorAtivo()) {
-        await ligarServidor();
-      } else {
-        notifyListeners();
-      }
-      return;
-    }
+  AgendaLocal? get local => _local;
 
-    if (eClienteTelefone) {
-      final fixo = enderecoAgenda.trim();
-      final url = fixo.isNotEmpty ? fixo : await Definicoes.url();
-      if (url != null && url.isNotEmpty) {
-        _repo = AgendaRemota(url);
-      }
-      notifyListeners();
-      return;
-    }
-
+  void definirRepositorio(AgendaRepository repo, {AgendaLocal? local}) {
+    _repo = repo;
+    _local = local;
     notifyListeners();
   }
 
-  Future<void> usarLocal() async {
-    await Definicoes.guardarUrl(null);
-    _local ??= await AgendaLocal.abrir();
-    _repo = _local;
+  void aplicarInternet({required bool ligado, String? url, String? erro}) {
+    servidorLigado = ligado;
+    enderecoPublico = url;
+    erroServidor = erro;
     notifyListeners();
   }
 
-  Future<void> usarRemoto(String url) async {
-    final normalizada = normalizarUrlPublico(url);
-    if (normalizada == null) {
-      throw AgendaException('Indica o endereço do computador da clínica.');
-    }
-    await AgendaRemota.verificar(normalizada);
-    await pararServidor();
-    await Definicoes.guardarUrl(normalizada);
-    _repo = AgendaRemota(normalizada);
-    notifyListeners();
-  }
+  Future<void> iniciar() => arranqueAgenda(this);
 
   Future<String?> ligarServidor() async {
-    if (servidorLigado) return null;
-    if (_aLigar) return erroServidor;
-    final local = _local;
-    if (local == null) {
-      erroServidor = 'A agenda deste dispositivo ainda não está aberta.';
-      notifyListeners();
-      return erroServidor;
+    final acao = ligarInternet;
+    if (acao == null) {
+      return 'O site publica-se no computador da clínica.';
     }
-
-    final url = await Definicoes.url();
-    final token = await Definicoes.tokenNgrok();
-    if (url == null || token == null) {
-      erroServidor = 'Preenche o token e o endereço público.';
-      notifyListeners();
-      return erroServidor;
-    }
-
-    _aLigar = true;
-    try {
-      _servidor ??= ServidorAgenda(local);
-      await _servidor!.iniciar();
-      await _tunel.iniciar(token: token, urlPublico: url);
-      enderecoPublico = url;
-      await _sincronizarEnderecoNoProjeto(url);
-      servidorLigado = true;
-      erroServidor = null;
-      await Definicoes.guardarServidorAtivo(true);
-      notifyListeners();
-      return null;
-    } on AgendaException catch (erro) {
-      await _tunel.parar();
-      await _servidor?.parar();
-      _servidor = null;
-      erroServidor = erro.mensagem;
-      servidorLigado = false;
-      notifyListeners();
-      return erro.mensagem;
-    } catch (_) {
-      await _tunel.parar();
-      await _servidor?.parar();
-      _servidor = null;
-      erroServidor = 'Não foi possível publicar a agenda na internet.';
-      servidorLigado = false;
-      notifyListeners();
-      return erroServidor;
-    } finally {
-      _aLigar = false;
-    }
+    return acao();
   }
 
   Future<void> pararServidor() async {
-    await _tunel.parar();
-    await _servidor?.parar();
-    _servidor = null;
-    servidorLigado = false;
-    enderecoPublico = null;
-    erroServidor = null;
-    await Definicoes.guardarServidorAtivo(false);
-    notifyListeners();
+    final acao = pararInternet;
+    if (acao == null) return;
+    await acao();
   }
 
-  Future<void> _sincronizarEnderecoNoProjeto(String url) async {
-    var dir = Directory.current;
-    for (var i = 0; i < 8; i++) {
-      final candidatos = [
-        File(p.join(dir.path, 'lib', 'configuracao.dart')),
-        File(p.join(dir.path, 'client_app', 'lib', 'configuracao.dart')),
-      ];
-      for (final ficheiro in candidatos) {
-        if (!await ficheiro.exists()) continue;
-        await ficheiro.writeAsString(
-          '/// Endereço público da agenda. Os telemóveis usam este valor.\n'
-          'const String enderecoAgenda = ${jsonEncode(url)};\n',
-        );
-        return;
-      }
-      final pai = dir.parent;
-      if (pai.path == dir.path) return;
-      dir = pai;
-    }
+  Future<void> usarRemoto(String url) async {
+    throw AgendaException('O site abre-se no endereço público. Não é preciso configurá-lo à parte.');
   }
 }

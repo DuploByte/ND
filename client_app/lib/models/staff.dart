@@ -30,6 +30,11 @@ class Staff {
         'telefone': telefone,
         'ativo': ativo,
       };
+
+  Map<String, dynamic> toJsonPublico() => {
+        'id': id,
+        'nome': nome,
+      };
 }
 
 String? _texto(Object? valor) {

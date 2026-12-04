@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../models/marcacao.dart';
 import '../services/calendario_service.dart';
-import '../services/mensagem_service.dart';
+import '../util/historico_browser.dart' if (dart.library.html) '../util/historico_browser_web.dart';
+import '../util/tempo.dart';
+import '../widgets/marca_nd.dart';
 
 class SucessoScreen extends StatefulWidget {
   const SucessoScreen({super.key, required this.marcacao});
@@ -17,13 +19,15 @@ class SucessoScreen extends StatefulWidget {
 class _SucessoScreenState extends State<SucessoScreen> {
   bool _ocupado = false;
 
-  Future<void> _executar(Future<void> Function() acao, String? confirmacao) async {
+  Future<void> _calendario() async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     try {
-      await acao();
-      if (!mounted || confirmacao == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(confirmacao)));
+      await CalendarioService.adicionar(widget.marcacao);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('O calendário foi preparado. Confirma para a marcação ficar gravada.')),
+      );
     } catch (erro) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(erro.toString())));
@@ -32,96 +36,48 @@ class _SucessoScreenState extends State<SucessoScreen> {
     }
   }
 
-  Rect? _origem() {
-    final objeto = context.findRenderObject();
-    if (objeto is! RenderBox || !objeto.hasSize) return null;
-    return objeto.localToGlobal(Offset.zero) & objeto.size;
-  }
-
   @override
   Widget build(BuildContext context) {
     final marcacao = widget.marcacao;
-    final dataFormatada = DateFormat('EEEE, d MMMM', 'pt_PT').format(marcacao.data);
-    final temTelefone = marcacao.clienteTelefone != null;
+    final tema = Theme.of(context);
+    final data = capitalizar(DateFormat("EEEE, d 'de' MMMM", 'pt_PT').format(marcacao.data));
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 440),
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                const SizedBox(height: 24),
-                const Icon(Icons.check_circle, color: Colors.green, size: 72),
+                const SizedBox(height: 12),
+                const MarcaNd(compacto: true),
+                const SizedBox(height: 28),
+                Icon(Icons.check_circle, color: tema.colorScheme.primary, size: 56),
                 const SizedBox(height: 16),
                 Text(
                   'Marcação confirmada',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: tema.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${marcacao.servicoNome} com ${marcacao.staffNome}\n'
-                  '$dataFormatada às ${marcacao.horaInicioCurta}',
+                  '${marcacao.servicoNome} com ${marcacao.staffNome}\n$data às ${marcacao.horaInicioCurta}',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
+                  style: tema.textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  marcacao.clienteNome,
-                  textAlign: TextAlign.center,
-                ),
+                Text(marcacao.clienteNome, textAlign: TextAlign.center),
                 const SizedBox(height: 28),
-                FilledButton.icon(
-                  onPressed: _ocupado
-                      ? null
-                      : () => _executar(
-                            () => CalendarioService.adicionar(marcacao),
-                            'Abri o calendário para guardares a marcação. Confirma lá para ficar gravada.',
-                          ),
-                  icon: const Icon(Icons.event),
-                  label: const Text('Adicionar ao calendário'),
+                FilledButton(
+                  onPressed: () => voltarAoInicio(Navigator.of(context)),
+                  child: const Text('A minha página'),
                 ),
-                if (temTelefone) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.tonalIcon(
-                    onPressed: _ocupado
-                        ? null
-                        : () => _executar(
-                              () => MensagemService.whatsapp(marcacao),
-                              'Abri o WhatsApp com o aviso pronto a enviar.',
-                            ),
-                    icon: const Icon(Icons.chat),
-                    label: const Text('Avisar por WhatsApp'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.tonalIcon(
-                    onPressed: _ocupado
-                        ? null
-                        : () => _executar(
-                              () => MensagemService.sms(marcacao),
-                              'Abri as mensagens com o aviso pronto a enviar.',
-                            ),
-                    icon: const Icon(Icons.sms),
-                    label: const Text('Avisar por SMS'),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: _ocupado
-                      ? null
-                      : () => _executar(
-                            () => MensagemService.partilhar(marcacao, origem: _origem()),
-                            null,
-                          ),
-                  icon: const Icon(Icons.share),
-                  label: const Text('Partilhar mensagem'),
-                ),
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-                  child: const Text('Concluir'),
+                  onPressed: _ocupado ? null : _calendario,
+                  icon: const Icon(Icons.event),
+                  label: const Text('Adicionar ao calendário'),
                 ),
               ],
             ),

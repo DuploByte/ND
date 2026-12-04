@@ -6,6 +6,7 @@ import '../../estado/agenda_estado.dart';
 import '../../models/servico.dart';
 import '../../models/staff.dart';
 import '../../util/tempo.dart';
+import '../../widgets/barra.dart';
 import '../../widgets/largura.dart';
 import '../../widgets/seletor_dia_hora.dart';
 
@@ -128,6 +129,7 @@ class _NovaMarcacaoScreenState extends State<NovaMarcacaoScreen> {
         servicoId: servicoId,
         data: _dia,
         horaInicio: hora,
+        comoGestor: true,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -149,102 +151,117 @@ class _NovaMarcacaoScreenState extends State<NovaMarcacaoScreen> {
   Widget build(BuildContext context) {
     final podeMarcar = !_aGuardar && _servicos.isNotEmpty && _hora != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nova marcação')),
+      appBar: Barra(title: const Text('Nova marcação')),
       body: _aCarregar
           ? const Center(child: CircularProgressIndicator())
           : Largura(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                children: [
-                  if (_servicos.isEmpty)
-                    const Text('Adiciona um serviço ativo antes de marcar.')
-                  else ...[
-                    DropdownButtonFormField<int>(
-                      initialValue: _servicoId,
-                      decoration: const InputDecoration(labelText: 'Serviço'),
-                      items: [
-                        for (final servico in _servicos)
-                          DropdownMenuItem(value: servico.id, child: Text(servico.nome)),
-                      ],
-                      onChanged: (valor) async {
-                        setState(() => _servicoId = valor);
-                        try {
-                          await _carregarStaff();
-                        } catch (erro) {
-                          if (mounted) setState(() => _erro = erro.toString());
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    if (_staff.isEmpty)
-                      const Text('Este serviço ainda não tem um profissional associado.')
-                    else
-                      DropdownButtonFormField<int>(
-                        key: ValueKey(_servicoId),
-                        initialValue: _staffId,
-                        decoration: const InputDecoration(labelText: 'Profissional'),
-                        items: [
-                          for (final pessoa in _staff)
-                            DropdownMenuItem(value: pessoa.id, child: Text(pessoa.nome)),
+              maxima: 980,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: _servicos.isEmpty
+                    ? const Center(child: Text('Adiciona um serviço ativo antes de marcar.'))
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: 300,
+                            child: ListView(
+                              children: [
+                                DropdownButtonFormField<int>(
+                                  initialValue: _servicoId,
+                                  decoration: const InputDecoration(labelText: 'Serviço'),
+                                  items: [
+                                    for (final servico in _servicos)
+                                      DropdownMenuItem(value: servico.id, child: Text(servico.nome)),
+                                  ],
+                                  onChanged: (valor) async {
+                                    setState(() => _servicoId = valor);
+                                    try {
+                                      await _carregarStaff();
+                                    } catch (erro) {
+                                      if (mounted) setState(() => _erro = erro.toString());
+                                    }
+                                  },
+                                ),
+                                const SizedBox(height: 12),
+                                if (_staff.isEmpty)
+                                  const Text('Este serviço ainda não tem um profissional associado.')
+                                else
+                                  DropdownButtonFormField<int>(
+                                    key: ValueKey(_servicoId),
+                                    initialValue: _staffId,
+                                    decoration: const InputDecoration(labelText: 'Profissional'),
+                                    items: [
+                                      for (final pessoa in _staff)
+                                        DropdownMenuItem(value: pessoa.id, child: Text(pessoa.nome)),
+                                    ],
+                                    onChanged: (valor) {
+                                      setState(() => _staffId = valor);
+                                      _carregarSlots();
+                                    },
+                                  ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _nome,
+                                  decoration: const InputDecoration(labelText: 'Nome do cliente'),
+                                  textCapitalization: TextCapitalization.words,
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _telefone,
+                                  decoration: const InputDecoration(labelText: 'Telefone'),
+                                  keyboardType: TextInputType.phone,
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _email,
+                                  decoration: const InputDecoration(labelText: 'Email'),
+                                  keyboardType: TextInputType.emailAddress,
+                                ),
+                                if (_erro != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _erro!,
+                                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: FutureBuilder<List<String>>(
+                              future: _slots,
+                              builder: (context, snapshot) {
+                                return SeletorDiaHora(
+                                  dias: _dias,
+                                  dia: _dia,
+                                  hora: _hora,
+                                  horas: snapshot.data,
+                                  aCarregar: snapshot.connectionState == ConnectionState.waiting,
+                                  aoEscolherDia: (dia) {
+                                    setState(() => _dia = dia);
+                                    _carregarSlots();
+                                  },
+                                  aoEscolherHora: (hora) => setState(() => _hora = hora),
+                                );
+                              },
+                            ),
+                          ),
                         ],
-                        onChanged: (valor) {
-                          setState(() => _staffId = valor);
-                          _carregarSlots();
-                        },
                       ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _nome,
-                      decoration: const InputDecoration(labelText: 'Nome do cliente'),
-                      textCapitalization: TextCapitalization.words,
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _telefone,
-                      decoration: const InputDecoration(labelText: 'Telefone'),
-                      keyboardType: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _email,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      keyboardType: TextInputType.emailAddress,
-                    ),
-                    const SizedBox(height: 16),
-                    FutureBuilder<List<String>>(
-                      future: _slots,
-                      builder: (context, snapshot) {
-                        final aCarregar = snapshot.connectionState == ConnectionState.waiting;
-                        return SeletorDiaHora(
-                          dias: _dias,
-                          dia: _dia,
-                          hora: _hora,
-                          horas: snapshot.data,
-                          aCarregar: aCarregar,
-                          aoEscolherDia: (dia) {
-                            setState(() => _dia = dia);
-                            _carregarSlots();
-                          },
-                          aoEscolherHora: (hora) => setState(() => _hora = hora),
-                        );
-                      },
-                    ),
-                  ],
-                  if (_erro != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_erro!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ],
-                ],
               ),
             ),
       bottomNavigationBar: _aCarregar
           ? null
           : Material(
-              color: const Color(0xFFF3F6F4),
+              color: Theme.of(context).scaffoldBackgroundColor,
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Center(
+                  child: Align(
+                    alignment: Alignment.center,
+                    heightFactor: 1,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
                       child: SizedBox(

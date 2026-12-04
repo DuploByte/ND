@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../estado/agenda_estado.dart';
 import '../services/definicoes.dart';
+import '../widgets/barra.dart';
 
 class DefinicoesScreen extends StatefulWidget {
   const DefinicoesScreen({super.key});
@@ -53,7 +54,7 @@ class _DefinicoesScreenState extends State<DefinicoesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ligar ao computador')),
+      appBar: Barra(title: const Text('Ligar ao computador')),
       body: _aCarregar
           ? const Center(child: CircularProgressIndicator())
           : Center(

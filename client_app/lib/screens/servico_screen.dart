@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../estado/agenda_estado.dart';
 import '../models/servico.dart';
+import '../widgets/barra.dart';
 import '../widgets/erro_carregar.dart';
 import '../widgets/largura.dart';
 import 'staff_screen.dart';
+import 'slots_screen.dart';
 
 class ServicoScreen extends StatefulWidget {
   const ServicoScreen({super.key});
@@ -15,6 +17,7 @@ class ServicoScreen extends StatefulWidget {
 
 class _ServicoScreenState extends State<ServicoScreen> {
   late Future<List<Servico>> _servicosFuture;
+  bool _aAbrir = false;
 
   @override
   void initState() {
@@ -33,10 +36,28 @@ class _ServicoScreenState extends State<ServicoScreen> {
     await _servicosFuture;
   }
 
+  Future<void> _abrir(Servico servico) async {
+    if (_aAbrir) return;
+    setState(() => _aAbrir = true);
+    try {
+      final pessoas = await AgendaEstado.instancia.repositorio.listarStaffDoServico(servico.id);
+      if (!mounted) return;
+      final Widget destino = pessoas.length == 1
+          ? SlotsScreen(servico: servico, staff: pessoas.first)
+          : StaffScreen(servico: servico);
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destino));
+    } catch (erro) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(erro.toString())));
+    } finally {
+      if (mounted) setState(() => _aAbrir = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Escolhe o serviço')),
+      appBar: Barra(title: const Text('Escolhe o serviço')),
       body: Largura(
         child: FutureBuilder<List<Servico>>(
           future: _servicosFuture,
@@ -80,12 +101,7 @@ class _ServicoScreenState extends State<ServicoScreen> {
                       title: Text(servico.nome, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(detalhe),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => StaffScreen(servico: servico)),
-                        );
-                      },
+                      onTap: _aAbrir ? null : () => _abrir(servico),
                     ),
                   );
                 },

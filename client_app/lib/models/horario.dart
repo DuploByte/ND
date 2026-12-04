@@ -24,4 +24,12 @@ class Horario {
       horaFim: map['hora_fim'] as String,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'staff_id': staffId,
+        'dia_semana': diaSemana,
+        'hora_inicio': horaInicio,
+        'hora_fim': horaFim,
+      };
 }

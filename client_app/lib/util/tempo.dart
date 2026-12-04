@@ -64,3 +64,8 @@ DateTime combinarDataHora(DateTime dia, String hora) {
 }
 
 DateTime soData(DateTime dia) => DateTime(dia.year, dia.month, dia.day);
+
+String capitalizar(String texto) {
+  if (texto.isEmpty) return texto;
+  return '${texto[0].toUpperCase()}${texto.substring(1)}';
+}

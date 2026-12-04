@@ -5,6 +5,7 @@ import '../../estado/agenda_estado.dart';
 import '../../models/horario.dart';
 import '../../models/staff.dart';
 import '../../util/tempo.dart';
+import '../../widgets/barra.dart';
 import '../../widgets/largura.dart';
 
 class HorariosGestaoScreen extends StatefulWidget {
@@ -127,7 +128,7 @@ class _HorariosGestaoScreenState extends State<HorariosGestaoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Horários')),
+      appBar: Barra(title: const Text('Horários')),
       body: Largura(
         child: _aCarregarStaff
             ? const Center(child: CircularProgressIndicator())

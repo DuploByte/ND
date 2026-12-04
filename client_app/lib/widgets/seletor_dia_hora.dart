@@ -28,52 +28,50 @@ class SeletorDiaHora extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cor = Theme.of(context).colorScheme;
+    final tema = Theme.of(context);
+    final cor = tema.colorScheme;
+    final claro = tema.brightness == Brightness.light;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: cor.surface,
+        color: claro ? const Color(0xFFF0ECEA) : const Color(0xFF1A1718),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cor.outlineVariant),
       ),
-      child: SizedBox(
-        height: 360,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 132,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Cabeca(texto: 'Dia'),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      itemCount: dias.length,
-                      itemBuilder: (context, index) {
-                        final item = dias[index];
-                        return _Dia(
-                          dia: item,
-                          selecionado: mesmoDia(item, dia),
-                          onTap: () => aoEscolherDia(item),
-                        );
-                      },
-                    ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 156,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Cabeca(texto: 'Dia'),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    itemCount: dias.length,
+                    itemBuilder: (context, index) {
+                      final item = dias[index];
+                      return _Dia(
+                        dia: item,
+                        selecionado: mesmoDia(item, dia),
+                        onTap: () => aoEscolherDia(item),
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            VerticalDivider(width: 1, color: cor.outlineVariant),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Cabeca(texto: 'Hora'),
-                  Expanded(child: _horasPainel(context)),
-                ],
-              ),
+          ),
+          VerticalDivider(width: 1, color: cor.outlineVariant),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Cabeca(texto: 'Hora'),
+                Expanded(child: _horasPainel(context)),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -142,7 +140,8 @@ class _Dia extends StatelessWidget {
     final cor = Theme.of(context).colorScheme;
     final semana = DateFormat('EEE', 'pt_PT').format(dia).replaceAll('.', '');
     final mes = DateFormat('MMM', 'pt_PT').format(dia).replaceAll('.', '');
-    final fundo = selecionado ? cor.primary : Colors.transparent;
+    final claro = Theme.of(context).brightness == Brightness.light;
+    final fundo = selecionado ? cor.primary : (claro ? Colors.white : cor.surfaceContainerHigh);
     final tinta = selecionado ? cor.onPrimary : cor.onSurface;
     final suave = selecionado ? cor.onPrimary.withValues(alpha: 0.82) : cor.onSurfaceVariant;
 
@@ -186,7 +185,9 @@ class _Hora extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
-        color: selecionada ? cor.primary : cor.surfaceContainerLow,
+        color: selecionada
+            ? cor.primary
+            : (Theme.of(context).brightness == Brightness.light ? Colors.white : cor.surfaceContainerHigh),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onTap,

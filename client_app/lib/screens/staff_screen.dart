@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../estado/agenda_estado.dart';
 import '../models/servico.dart';
 import '../models/staff.dart';
+import '../widgets/barra.dart';
 import '../widgets/largura.dart';
 import 'slots_screen.dart';
 
@@ -34,7 +35,7 @@ class _StaffScreenState extends State<StaffScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.servico.nome)),
+      appBar: Barra(title: Text(widget.servico.nome)),
       body: Largura(
         child: FutureBuilder<List<Staff>>(
           future: _staffFuture,
