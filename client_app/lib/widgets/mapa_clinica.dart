@@ -20,11 +20,9 @@ class MapaClinica extends StatelessWidget {
           const VistaMapa(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-            child: Row(
-              children: [
-                Icon(Icons.place, color: tema.colorScheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final morada = Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -38,12 +36,35 @@ class MapaClinica extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-                TextButton(
+                );
+                final abrir = TextButton(
                   onPressed: () => launchUrl(LocalClinica.ligacao, mode: LaunchMode.externalApplication),
                   child: const Text('Abrir mapa'),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 420) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.place, color: tema.colorScheme.primary),
+                          const SizedBox(width: 10),
+                          morada,
+                        ],
+                      ),
+                      Align(alignment: Alignment.centerRight, child: abrir),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Icon(Icons.place, color: tema.colorScheme.primary),
+                    const SizedBox(width: 10),
+                    morada,
+                    abrir,
+                  ],
+                );
+              },
             ),
           ),
         ],

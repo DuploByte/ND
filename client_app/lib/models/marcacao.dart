@@ -5,6 +5,7 @@ class Marcacao {
     required this.id,
     required this.clienteNome,
     this.clienteEmail,
+    this.emailLembrete,
     this.clienteTelefone,
     required this.staffId,
     required this.servicoId,
@@ -22,6 +23,7 @@ class Marcacao {
   final int id;
   final String clienteNome;
   final String? clienteEmail;
+  final String? emailLembrete;
   final String? clienteTelefone;
   final int staffId;
   final int servicoId;
@@ -45,6 +47,7 @@ class Marcacao {
       id: map['id'] as int,
       clienteNome: map['cliente_nome'] as String,
       clienteEmail: _texto(map['cliente_email']),
+      emailLembrete: _texto(map['email_lembrete']),
       clienteTelefone: _texto(map['cliente_telefone']),
       staffId: map['staff_id'] as int,
       servicoId: map['servico_id'] as int,
@@ -64,6 +67,7 @@ class Marcacao {
         'id': id,
         'cliente_nome': clienteNome,
         'cliente_email': clienteEmail,
+        'email_lembrete': emailLembrete,
         'cliente_telefone': clienteTelefone,
         'staff_id': staffId,
         'servico_id': servicoId,

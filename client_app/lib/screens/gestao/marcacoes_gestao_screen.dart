@@ -112,9 +112,13 @@ class _MarcacoesGestaoScreenState extends State<MarcacoesGestaoScreen> {
                     itemBuilder: (context, index) {
                       final marcacao = lista[index];
                       final data = DateFormat('dd/MM/yyyy').format(marcacao.data);
+                      final lembrete = marcacao.emailLembrete;
                       final contacto = [
                         marcacao.clienteTelefone,
                         marcacao.clienteEmail,
+                        if (lembrete != null &&
+                            lembrete.toLowerCase() != (marcacao.clienteEmail ?? '').toLowerCase())
+                          'Lembrete: $lembrete',
                       ].whereType<String>().join(' · ');
                       return Card(
                         child: ListTile(

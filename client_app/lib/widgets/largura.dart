@@ -8,19 +8,22 @@ class Largura extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final largura = constraints.maxWidth.clamp(0, maxima).toDouble();
-        final altura = constraints.maxHeight;
-        return Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: largura,
-            height: altura.isFinite ? altura : null,
-            child: child,
-          ),
-        );
-      },
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final largura = constraints.maxWidth.clamp(0, maxima).toDouble();
+          final altura = constraints.maxHeight;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: largura,
+              height: altura.isFinite ? altura : null,
+              child: child,
+            ),
+          );
+        },
+      ),
     );
   }
 }

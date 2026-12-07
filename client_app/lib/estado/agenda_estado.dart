@@ -24,6 +24,8 @@ class AgendaEstado extends ChangeNotifier {
   String? erroInicial;
 
   bool get pronta => _repo != null;
+
+  AgendaRepository? get repositorioOrNull => _repo;
   bool get remota => _repo is AgendaRemota;
 
   AgendaRepository get repositorio {

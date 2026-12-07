@@ -31,11 +31,48 @@ class ConfirmacaoScreen extends StatefulWidget {
 class _ConfirmacaoScreenState extends State<ConfirmacaoScreen> {
   final _notas = TextEditingController();
   bool _aEnviar = false;
+  String? _emailLembrete;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailLembrete = ClienteEstado.instancia.conta?.email;
+  }
 
   @override
   void dispose() {
     _notas.dispose();
     super.dispose();
+  }
+
+  Future<void> _alterarEmail() async {
+    final controlador = TextEditingController(text: _emailLembrete ?? '');
+    final resultado = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Email do lembrete'),
+          content: TextField(
+            controller: controlador,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Email'),
+            onSubmitted: (valor) => Navigator.pop(context, valor.trim()),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controlador.text.trim()),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+    controlador.dispose();
+    if (!mounted || resultado == null || resultado.isEmpty) return;
+    setState(() => _emailLembrete = resultado);
   }
 
   Future<void> _confirmar() async {
@@ -48,6 +85,7 @@ class _ConfirmacaoScreenState extends State<ConfirmacaoScreen> {
       final marcacao = await AgendaEstado.instancia.repositorio.criarMarcacao(
         clienteNome: conta.nome,
         clienteEmail: conta.email,
+        emailLembrete: _emailLembrete,
         clienteTelefone: conta.telefone,
         staffId: widget.staff.id,
         servicoId: widget.servico.id,
@@ -113,10 +151,16 @@ class _ConfirmacaoScreenState extends State<ConfirmacaoScreen> {
                       const SizedBox(height: 4),
                       Text(conta.telefone),
                       const SizedBox(height: 4),
-                      Text(conta.email),
-                      const SizedBox(height: 8),
+                      Text(_emailLembrete ?? conta.email),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: _aEnviar ? null : _alterarEmail,
+                          child: const Text('Alterar email'),
+                        ),
+                      ),
                       Text(
-                        'O lembrete vai para este email.',
+                        'O lembrete vai para este email. A conta não muda.',
                         style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
                       ),
                     ],

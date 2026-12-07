@@ -10,13 +10,15 @@ import 'lembretes_screen.dart';
 import 'marcacoes_distancia_screen.dart';
 
 class DefinicoesGestaoScreen extends StatelessWidget {
-  const DefinicoesGestaoScreen({super.key});
+  const DefinicoesGestaoScreen({super.key, this.soAparencia = false});
+
+  final bool soAparencia;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: Barra(title: const Text('Definições')),
+      appBar: Barra(title: Text(soAparencia ? 'Aparência' : 'Definições')),
       body: Largura(
         child: ListenableBuilder(
           listenable: Listenable.merge([
@@ -57,6 +59,7 @@ class DefinicoesGestaoScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (!soAparencia) ...[
                 const SizedBox(height: 16),
                 Card(
                   child: ListTile(
@@ -104,6 +107,7 @@ class DefinicoesGestaoScreen extends StatelessWidget {
                     },
                   ),
                 ),
+                ],
               ],
             );
           },

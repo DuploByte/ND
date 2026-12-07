@@ -69,6 +69,8 @@ void main() {
     expect(marcacao.horaInicio, '10:00:00');
     expect(marcacao.horaFim, '11:00:00');
     expect(marcacao.staffNome, 'Ana');
+    expect(marcacao.clienteEmail, 'rita@example.com');
+    expect(marcacao.emailLembrete, 'rita@example.com');
 
     expect(
       () => agenda.criarMarcacao(
@@ -116,6 +118,32 @@ void main() {
     expect(outraVez, contains('10:00:00'));
     expect(outraVez.first, '09:00:00');
     expect(outraVez.last, '11:00:00');
+  });
+
+  test('o lembrete pode ir para outro email sem mudar o da conta', () async {
+    final agenda = await _agenda();
+    final ana = await agenda.criarStaff(nome: 'Ana');
+    final limpeza = await agenda.criarServico(nome: 'Limpeza', duracaoMinutos: 60);
+    await agenda.definirServicosDoStaff(ana.id, [limpeza.id]);
+    await agenda.criarHorario(
+      staffId: ana.id,
+      diaSemana: 0,
+      horaInicio: '09:00',
+      horaFim: '12:00',
+    );
+
+    final marcacao = await agenda.criarMarcacao(
+      clienteNome: 'Rita',
+      clienteTelefone: '912345678',
+      clienteEmail: 'rita@example.com',
+      emailLembrete: 'outro@example.com',
+      staffId: ana.id,
+      servicoId: limpeza.id,
+      data: _proximaSegunda(),
+      horaInicio: '09:00',
+    );
+    expect(marcacao.clienteEmail, 'rita@example.com');
+    expect(marcacao.emailLembrete, 'outro@example.com');
   });
 
   test('a marcação exige nome, telefone e email', () async {

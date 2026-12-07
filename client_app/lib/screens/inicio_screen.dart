@@ -10,7 +10,7 @@ import '../widgets/barra.dart';
 import '../widgets/largura.dart';
 import '../widgets/mapa_clinica.dart';
 import '../widgets/marca_nd.dart';
-import 'conta_cliente_screen.dart';
+import 'area_cliente.dart';
 import 'servico_screen.dart';
 
 class EntradaCliente extends StatefulWidget {
@@ -44,30 +44,30 @@ class _EntradaClienteState extends State<EntradaCliente> {
       listenable: ClienteEstado.instancia,
       builder: (context, _) {
         final conta = ClienteEstado.instancia.conta;
-        if (conta == null) return const ContaClienteScreen();
-        if (conta.gestor) {
+        if (conta == null || conta.gestor) {
           if (!_jaMandou) {
             _jaMandou = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho('/admin'));
+            final destino = conta == null ? '/' : '/admin';
+            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho(destino));
           }
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-        return _InicioCliente(nome: conta.nome);
+        return AreaCliente(nome: conta.nome, pagina: PaginaCliente(nome: conta.nome));
       },
     );
   }
 }
 
-class _InicioCliente extends StatefulWidget {
-  const _InicioCliente({required this.nome});
+class PaginaCliente extends StatefulWidget {
+  const PaginaCliente({super.key, required this.nome});
 
   final String nome;
 
   @override
-  State<_InicioCliente> createState() => _InicioClienteState();
+  State<PaginaCliente> createState() => _PaginaClienteState();
 }
 
-class _InicioClienteState extends State<_InicioCliente> with RouteAware {
+class _PaginaClienteState extends State<PaginaCliente> with RouteAware {
   ResumoCliente _resumo = const ResumoCliente();
   List<String> _profissionais = [];
   bool _aCarregar = true;
@@ -139,16 +139,7 @@ class _InicioClienteState extends State<_InicioCliente> with RouteAware {
             : 'Ainda sem marcações';
 
     return Scaffold(
-      appBar: Barra(
-        title: const Text('Nature Derme'),
-        actions: [
-          IconButton(
-            tooltip: 'Sair',
-            onPressed: ClienteEstado.instancia.sair,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
+      appBar: const Barra(title: Text('Local da empresa')),
       body: Largura(
         maxima: 880,
         child: ListView(

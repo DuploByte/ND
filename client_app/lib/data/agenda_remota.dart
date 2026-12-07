@@ -131,6 +131,7 @@ class AgendaRemota implements AgendaRepository {
   Future<Marcacao> criarMarcacao({
     required String clienteNome,
     String? clienteEmail,
+    String? emailLembrete,
     String? clienteTelefone,
     required int staffId,
     required int servicoId,
@@ -143,6 +144,7 @@ class AgendaRemota implements AgendaRepository {
     final resposta = await _post(caminho, {
       'cliente_nome': clienteNome,
       'cliente_email': clienteEmail,
+      'email_lembrete': emailLembrete,
       'cliente_telefone': clienteTelefone,
       'staff_id': staffId,
       'servico_id': servicoId,

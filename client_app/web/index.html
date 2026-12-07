@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Nature Derme — marcações">
   <meta name="theme-color" content="#6B3148">
 
@@ -39,6 +39,20 @@
         }
       });
     }
+    function manterViewport() {
+      var meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) return;
+      var conteudo = meta.getAttribute('content') || '';
+      if (conteudo.indexOf('viewport-fit=cover') !== -1) return;
+      meta.setAttribute('content', conteudo.replace(/,\s*$/, '') + ', viewport-fit=cover');
+    }
+    manterViewport();
+    new MutationObserver(manterViewport).observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['content']
+    });
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

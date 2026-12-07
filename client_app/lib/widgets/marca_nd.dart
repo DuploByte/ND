@@ -10,12 +10,14 @@ class MarcaNd extends StatelessWidget {
     final tema = Theme.of(context);
     final claro = tema.brightness == Brightness.light;
     final tinta = claro ? const Color(0xFF1A1A1A) : const Color(0xFFF6F3F2);
+    final alturaEcra = MediaQuery.sizeOf(context).height;
+    final alturaLogo = compacto ? 84.0 : (alturaEcra < 740 ? 128.0 : 210.0);
 
     return Column(
       children: [
         Image.asset(
           claro ? 'assets/logo_preto.png' : 'assets/logo_branco.png',
-          height: compacto ? 84 : 210,
+          height: alturaLogo,
           fit: BoxFit.contain,
           semanticLabel: 'Nature Derme',
         ),

@@ -144,6 +144,7 @@ class _HorariosGestaoScreenState extends State<HorariosGestaoScreen> {
                               const Text('Adiciona um profissional antes de definir horários.')
                             else
                               DropdownButtonFormField<int>(
+                                isExpanded: true,
                                 initialValue: _staffId,
                                 decoration: const InputDecoration(labelText: 'Profissional'),
                                 items: [
@@ -160,6 +161,7 @@ class _HorariosGestaoScreenState extends State<HorariosGestaoScreen> {
                               ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<int>(
+                              isExpanded: true,
                               initialValue: _diaSemana,
                               decoration: const InputDecoration(labelText: 'Dia'),
                               items: [

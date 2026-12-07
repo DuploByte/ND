@@ -45,6 +45,7 @@ abstract class AgendaRepository {
   Future<Marcacao> criarMarcacao({
     required String clienteNome,
     String? clienteEmail,
+    String? emailLembrete,
     String? clienteTelefone,
     required int staffId,
     required int servicoId,

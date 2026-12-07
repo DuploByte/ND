@@ -31,47 +31,59 @@ class SeletorDiaHora extends StatelessWidget {
     final tema = Theme.of(context);
     final cor = tema.colorScheme;
     final claro = tema.brightness == Brightness.light;
+    final diasPainel = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Cabeca(texto: 'Dia'),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            itemCount: dias.length,
+            itemBuilder: (context, index) {
+              final item = dias[index];
+              return _Dia(
+                dia: item,
+                selecionado: mesmoDia(item, dia),
+                onTap: () => aoEscolherDia(item),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    final horasColuna = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Cabeca(texto: 'Hora'),
+        Expanded(child: _horasPainel(context)),
+      ],
+    );
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: claro ? const Color(0xFFF0ECEA) : const Color(0xFF1A1718),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 156,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final estreito = constraints.maxWidth < 520;
+          if (estreito) {
+            return Column(
               children: [
-                const _Cabeca(texto: 'Dia'),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    itemCount: dias.length,
-                    itemBuilder: (context, index) {
-                      final item = dias[index];
-                      return _Dia(
-                        dia: item,
-                        selecionado: mesmoDia(item, dia),
-                        onTap: () => aoEscolherDia(item),
-                      );
-                    },
-                  ),
-                ),
+                Expanded(child: diasPainel),
+                Divider(height: 1, color: cor.outlineVariant),
+                Expanded(child: horasColuna),
               ],
-            ),
-          ),
-          VerticalDivider(width: 1, color: cor.outlineVariant),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _Cabeca(texto: 'Hora'),
-                Expanded(child: _horasPainel(context)),
-              ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 156, child: diasPainel),
+              VerticalDivider(width: 1, color: cor.outlineVariant),
+              Expanded(child: horasColuna),
+            ],
+          );
+        },
       ),
     );
   }

@@ -312,7 +312,7 @@ class _ServicosStaffState extends State<_ServicosStaff> {
     return AlertDialog(
       title: const Text('Serviços deste profissional'),
       content: SizedBox(
-        width: 360,
+        width: double.maxFinite,
         child: ListView(
           shrinkWrap: true,
           children: [

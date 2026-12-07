@@ -163,6 +163,7 @@ class _LembretesScreenState extends State<LembretesScreen> {
                   Text('Email da clínica', style: tema.textTheme.titleMedium),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _servico,
                     decoration: const InputDecoration(labelText: 'Serviço'),
                     items: const [
@@ -208,6 +209,7 @@ class _LembretesScreenState extends State<LembretesScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue: _porta == 465 ? 465 : 587,
                       decoration: const InputDecoration(labelText: 'Porta'),
                       items: const [

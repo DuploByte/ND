@@ -58,7 +58,7 @@ class LembreteAutomatico {
 
     for (final marcacao in devidos) {
       if (!_emCurso.add(marcacao.id)) continue;
-      final email = marcacao.clienteEmail;
+      final email = marcacao.emailLembrete ?? marcacao.clienteEmail;
       if (email == null) {
         await agenda.registarFalhaLembrete(marcacao.id, 'Sem email.');
         _emCurso.remove(marcacao.id);

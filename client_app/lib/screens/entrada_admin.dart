@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../estado/cliente_estado.dart';
 import '../util/navegar.dart' if (dart.library.html) '../util/navegar_web.dart';
-import 'conta_cliente_screen.dart';
 import 'gestao/gestao_screen.dart';
 
 class EntradaAdmin extends StatefulWidget {
@@ -36,11 +35,11 @@ class _EntradaAdminState extends State<EntradaAdmin> {
       listenable: ClienteEstado.instancia,
       builder: (context, _) {
         final conta = ClienteEstado.instancia.conta;
-        if (conta == null) return const ContaClienteScreen();
-        if (!conta.gestor) {
+        if (conta == null || !conta.gestor) {
           if (!_jaMandou) {
             _jaMandou = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho('/clientes'));
+            final destino = conta == null ? '/' : '/clientes';
+            WidgetsBinding.instance.addPostFrameCallback((_) => abrirCaminho(destino));
           }
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }

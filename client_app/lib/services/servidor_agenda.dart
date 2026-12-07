@@ -101,6 +101,7 @@ class ServidorAgenda {
         final marcacao = await _agenda.criarMarcacao(
           clienteNome: conta.nome,
           clienteEmail: conta.email,
+          emailLembrete: _opcional(dados['email_lembrete']),
           clienteTelefone: conta.telefone,
           staffId: _inteiroValor(dados['staff_id'], 'staff_id'),
           servicoId: _inteiroValor(dados['servico_id'], 'servico_id'),

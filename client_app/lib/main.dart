@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,8 +8,8 @@ import 'estado/tema_estado.dart';
 import 'screens/entrada_admin.dart';
 import 'screens/entrada_site.dart';
 import 'screens/inicio_screen.dart';
-import 'screens/motor_screen.dart';
 import 'tema.dart';
+import 'util/chave_navegador.dart';
 import 'util/historico_browser.dart' if (dart.library.html) 'util/historico_browser_web.dart';
 import 'util/observador_rotas.dart';
 import 'util/url_strategy.dart' if (dart.library.html) 'util/url_strategy_web.dart';
@@ -52,8 +51,13 @@ class NDApp extends StatelessWidget {
           theme: temaNature(Brightness.light),
           darkTheme: temaNature(Brightness.dark),
           themeMode: TemaEstado.instancia.modo,
+          navigatorKey: chaveNavegador,
           navigatorObservers: [_historico, observadorRotas],
           onGenerateRoute: _rota,
+          onGenerateInitialRoutes: (initialRoute) {
+            final nome = initialRoute.isEmpty ? '/' : initialRoute;
+            return <Route<dynamic>>[_rota(RouteSettings(name: nome))];
+          },
         );
       },
     );
@@ -61,9 +65,6 @@ class NDApp extends StatelessWidget {
 }
 
 Route<dynamic> _rota(RouteSettings settings) {
-  if (!kIsWeb) {
-    return MaterialPageRoute<void>(settings: settings, builder: (_) => const MotorScreen());
-  }
   final caminho = Uri.parse(settings.name ?? '/').path;
   if (caminho == '/admin') {
     return MaterialPageRoute<void>(settings: settings, builder: (_) => const EntradaAdmin());

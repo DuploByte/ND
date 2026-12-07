@@ -29,13 +29,14 @@ class AgendaLocal implements AgendaRepository {
     if (!await pasta.exists()) await pasta.create(recursive: true);
     final db = await openDatabase(
       ficheiro,
-      version: 4,
+      version: 5,
       onConfigure: _ligarChaves,
       onCreate: (db, version) => criarSchema(db),
       onUpgrade: (db, antiga, nova) async {
         if (antiga < 2) await _criarLembretes(db);
         if (antiga < 3) await _criarContas(db);
         if (antiga < 4) await _criarGestao(db);
+        if (antiga < 5) await _criarEmailLembrete(db);
       },
     );
     return AgendaLocal(db);
@@ -97,6 +98,7 @@ class AgendaLocal implements AgendaRepository {
         hora_fim TEXT NOT NULL,
         estado TEXT NOT NULL DEFAULT 'confirmada',
         notas TEXT,
+        email_lembrete TEXT,
         criada_em TEXT NOT NULL,
         FOREIGN KEY (staff_id) REFERENCES staff(id),
         FOREIGN KEY (servico_id) REFERENCES servicos(id)
@@ -148,6 +150,14 @@ class AgendaLocal implements AgendaRepository {
         email TEXT PRIMARY KEY COLLATE NOCASE
       )
     ''');
+  }
+
+  static Future<void> _criarEmailLembrete(DatabaseExecutor db) async {
+    final colunas = await db.rawQuery('PRAGMA table_info(marcacoes)');
+    final tem = colunas.any((coluna) => coluna['name'] == 'email_lembrete');
+    if (!tem) {
+      await db.execute('ALTER TABLE marcacoes ADD COLUMN email_lembrete TEXT');
+    }
   }
 
   static Future<void> _criarLembretes(DatabaseExecutor db) async {
@@ -415,6 +425,7 @@ class AgendaLocal implements AgendaRepository {
   Future<Marcacao> criarMarcacao({
     required String clienteNome,
     String? clienteEmail,
+    String? emailLembrete,
     String? clienteTelefone,
     required int staffId,
     required int servicoId,
@@ -426,6 +437,9 @@ class AgendaLocal implements AgendaRepository {
     final nome = _validarNome(clienteNome);
     final email = _validarEmail(clienteEmail);
     final telefone = _validarTelefone(clienteTelefone);
+    final destino = emailLembrete == null || emailLembrete.trim().isEmpty
+        ? email
+        : _validarEmail(emailLembrete);
     final hora = horaDeMinutos(minutosDeHora(horaInicio));
     return _db.transaction((txn) async {
       final slots = await _slots(
@@ -464,6 +478,7 @@ class AgendaLocal implements AgendaRepository {
         'hora_fim': fim,
         'estado': 'confirmada',
         'notas': _vazioComoNulo(notas),
+        'email_lembrete': destino,
         'criada_em': DateTime.now().toIso8601String(),
       });
       return _marcacaoPorId(txn, id);
@@ -473,7 +488,7 @@ class AgendaLocal implements AgendaRepository {
   @override
   Future<List<Marcacao>> listarMarcacoes() async {
     final linhas = await _db.rawQuery('''
-      SELECT m.id, m.cliente_nome, m.cliente_email, m.cliente_telefone,
+      SELECT m.id, m.cliente_nome, m.cliente_email, m.cliente_telefone, m.email_lembrete,
              m.staff_id, m.servico_id, m.data, m.hora_inicio, m.hora_fim,
              m.estado, m.notas,
              s.nome AS staff_nome, sv.nome AS servico_nome, sv.duracao_minutos,
@@ -773,7 +788,7 @@ class AgendaLocal implements AgendaRepository {
   Future<Marcacao> _marcacaoPorId(DatabaseExecutor db, int id) async {
     final linhas = await db.rawQuery(
       '''
-      SELECT m.id, m.cliente_nome, m.cliente_email, m.cliente_telefone,
+      SELECT m.id, m.cliente_nome, m.cliente_email, m.cliente_telefone, m.email_lembrete,
              m.staff_id, m.servico_id, m.data, m.hora_inicio, m.hora_fim,
              m.estado, m.notas,
              s.nome AS staff_nome, sv.nome AS servico_nome, sv.duracao_minutos
